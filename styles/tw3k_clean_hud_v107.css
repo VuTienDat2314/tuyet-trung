@@ -43,8 +43,28 @@ body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV64StanceSupplyBa
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-left {
   top: 10px !important;
   left: 12px !important;
-  max-width: 560px !important;
+  max-width: 780px !important;
   gap: 8px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-chamber-strip {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  gap: 4px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-chamber-btn {
+  white-space: nowrap !important;
+  padding: 5px 8px !important;
+  height: 30px !important;
+  line-height: 1 !important;
+  font-size: 11px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
 }
 
 body[data-ui-screen="CHIEN_DICH"] #tw3kV58FactionName {

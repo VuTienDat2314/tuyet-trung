@@ -117,7 +117,11 @@ const TW3KCustomBattleEncyclopediaV103 = (() => {
     mounted: false,
     activeConfig: null,
     customBattlesLaunched: 0,
-    encyclopediaSearches: 0
+    encyclopediaSearches: 0,
+    panelOpen: false,
+    activeCategory: 'generals',
+    searchQuery: '',
+    escBound: false
   };
 
   function normalizeVi(str) {
@@ -295,13 +299,137 @@ const TW3KCustomBattleEncyclopediaV103 = (() => {
     return `<div class="max-w-5xl w-full bg-[#120b09] border-2 border-[#d4af37] rounded-lg p-5 text-[#f2e6d0] shadow-2xl">
       <div class="flex items-center justify-between border-b border-[#5a3b2c] pb-3 mb-3">
         <div>
-          <h3 class="text-lg font-bold text-[#f3d285]">📚 Bách Khoa Toàn Thư Tuyết Trung &amp; Custom Battle (v103.0)</h3>
+          <h3 class="text-lg font-bold text-[#f3d285]">📚 Bách Khoa Toàn Thư Tuyết Trung</h3>
           <div class="text-xs text-[#cbb89d]">${counts.generals} Danh Tướng • ${counts.ancillaries} Bảo Vật • ${counts.units} Tinh Binh • ${counts.formations} Trận Pháp • ${counts.battlefields} Chiến Trường</div>
         </div>
         <span class="px-2 py-1 rounded bg-[#2a1812] border border-[#d4af37] text-xs text-[#f3d285]">Tìm thấy: ${res.total}</span>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">${preview}</div>
     </div>`;
+  }
+
+  const ENCYCLOPEDIA_TABS_VN = [
+    { id: 'generals', label: 'Danh Tướng' },
+    { id: 'ancillaries', label: 'Bảo Vật' },
+    { id: 'units', label: 'Tinh Binh' },
+    { id: 'formations', label: 'Trận Pháp' },
+    { id: 'battlefields', label: 'Chiến Trường' }
+  ];
+
+  function hasDom() {
+    return typeof document !== 'undefined' && document.body && typeof document.createElement === 'function';
+  }
+
+  function updatePanelResults() {
+    if (!hasDom()) return;
+    const host = document.getElementById('v103ContentHost');
+    if (host) {
+      host.innerHTML = renderEncyclopediaHtml(state.activeCategory, state.searchQuery);
+    }
+    const modal = document.getElementById('tw3kV103CustomEncyclopediaModal');
+    if (modal) {
+      modal.querySelectorAll('[data-v103-cat]').forEach((btn) => {
+        const isActive = btn.dataset.v103Cat === state.activeCategory;
+        btn.style.background = isActive ? 'linear-gradient(180deg, #7f1d1d, #561313)' : 'rgba(34, 24, 17, 0.92)';
+        btn.style.borderColor = isActive ? '#e6be6c' : 'rgba(196, 155, 82, 0.34)';
+        btn.style.color = isActive ? '#fff5dc' : '#d8c5a3';
+      });
+    }
+  }
+
+  function ensureEncyclopediaModal() {
+    if (!hasDom()) return null;
+    let modal = document.getElementById('tw3kV103CustomEncyclopediaModal');
+    if (modal && modal.querySelector && modal.querySelector('#v103ContentHost')) {
+      return modal;
+    }
+
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'tw3kV103CustomEncyclopediaModal';
+      document.body.appendChild(modal);
+    }
+    modal.classList && modal.classList.remove('hidden');
+    modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:9960;background:rgba(8,6,5,0.84);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;color:#f2e4c7;';
+
+    const tabsHtml = ENCYCLOPEDIA_TABS_VN.map((t) =>
+      `<button type="button" data-v103-cat="${t.id}" style="padding:6px 12px;border-radius:5px;border:1px solid rgba(196,155,82,0.34);background:rgba(34,24,17,0.92);color:#d8c5a3;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;">${t.label}</button>`
+    ).join('');
+
+    modal.innerHTML = `
+      <div role="dialog" aria-label="Bách Khoa Toàn Thư" style="width:980px;max-width:96vw;max-height:88vh;display:flex;flex-direction:column;gap:12px;background:linear-gradient(180deg,#1a130e,#0f0b08);border:1.5px solid rgba(212,175,100,0.58);border-radius:10px;padding:16px 18px;box-shadow:0 20px 60px rgba(0,0,0,0.82);overflow:hidden;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid rgba(196,155,82,0.28);padding-bottom:10px;">
+          <div style="font-family:'Noto Serif',Georgia,serif;font-size:18px;font-weight:800;color:#f7e6c2;">Bách Khoa Toàn Thư Tuyết Trung</div>
+          <button type="button" id="v103CloseBtn" style="padding:5px 12px;border-radius:5px;border:1px solid rgba(196,155,82,0.45);background:rgba(54,28,22,0.92);color:#f5e5c4;font-size:12px;font-weight:700;cursor:pointer;">✕ Đóng</button>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">${tabsHtml}</div>
+          <input id="v103SearchInput" type="search" placeholder="Tìm danh tướng, bảo vật, tinh binh..." style="flex:1;min-width:220px;max-width:340px;padding:7px 11px;border-radius:5px;border:1px solid rgba(196,155,82,0.42);background:rgba(15,11,8,0.94);color:#f5e8cc;font-size:12px;outline:none;" />
+        </div>
+        <div id="v103ContentHost" style="flex:1;min-height:0;overflow-y:auto;padding-right:4px;"></div>
+      </div>
+    `;
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closePanel();
+    });
+    const closeBtn = document.getElementById('v103CloseBtn');
+    if (closeBtn) closeBtn.addEventListener('click', () => closePanel());
+
+    modal.querySelectorAll('[data-v103-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.activeCategory = btn.dataset.v103Cat || 'generals';
+        updatePanelResults();
+      });
+    });
+
+    const searchInput = document.getElementById('v103SearchInput');
+    if (searchInput) {
+      searchInput.addEventListener('input', () => {
+        state.searchQuery = searchInput.value || '';
+        updatePanelResults();
+      });
+    }
+
+    if (!state.escBound) {
+      state.escBound = true;
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.panelOpen) {
+          closePanel();
+        }
+      });
+    }
+
+    return modal;
+  }
+
+  function openPanel(tab = 'encyclopedia') {
+    const validCats = ENCYCLOPEDIA_TABS_VN.map((t) => t.id);
+    if (validCats.includes(tab)) state.activeCategory = tab;
+    else if (!validCats.includes(state.activeCategory)) state.activeCategory = 'generals';
+
+    state.panelOpen = true;
+    const modal = ensureEncyclopediaModal();
+    if (modal) {
+      modal.classList && modal.classList.remove('hidden');
+      modal.style.display = 'flex';
+      const searchInput = document.getElementById('v103SearchInput');
+      if (searchInput) searchInput.value = state.searchQuery;
+      updatePanelResults();
+    }
+    return { ok: true, open: true, category: state.activeCategory };
+  }
+
+  function closePanel() {
+    state.panelOpen = false;
+    if (hasDom()) {
+      const modal = document.getElementById('tw3kV103CustomEncyclopediaModal');
+      if (modal) {
+        modal.style.display = 'none';
+        modal.classList && modal.classList.add('hidden');
+      }
+    }
+    return { ok: true, open: false };
   }
 
   function mount() {
@@ -341,6 +469,8 @@ const TW3KCustomBattleEncyclopediaV103 = (() => {
     getEncyclopediaCounts,
     searchEncyclopedia,
     renderEncyclopediaHtml,
+    openPanel,
+    closePanel,
     getTelemetry
   };
 

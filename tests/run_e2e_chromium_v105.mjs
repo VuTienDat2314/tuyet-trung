@@ -10,6 +10,7 @@ import http from 'http';
 import net from 'net';
 import crypto from 'crypto';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { spawn } from 'child_process';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -19,7 +20,18 @@ const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 
 function findChromeBinary() {
-  const candidates = ['/usr/bin/chromium', '/usr/bin/google-chrome', '/usr/bin/chromium-browser'];
+  const candidates = [
+    process.env.CHROME_PATH,
+    '/usr/bin/chromium',
+    '/usr/bin/google-chrome',
+    '/usr/bin/chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+    'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
+    process.env.LOCALAPPDATA ? path.join(process.env.LOCALAPPDATA, 'Google\\Chrome\\Application\\chrome.exe') : '',
+    'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+    'C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe'
+  ].filter(Boolean);
   for (const c of candidates) {
     if (fs.existsSync(c)) return c;
   }
@@ -193,6 +205,7 @@ async function run() {
   const screenshotOut = process.env.E2E_SCREENSHOT_OUT || '';
   const cdpPort = 9222 + Math.floor(Math.random() * 500);
   const chromeBin = findChromeBinary();
+  const userDataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'tw3k-e2e-'));
   const entryUrl = pathToFileURL(path.join(ROOT_DIR, 'index.html')).href;
 
   const chrome = spawn(chromeBin, [
@@ -203,6 +216,7 @@ async function run() {
     '--disable-gpu',
     '--mute-audio',
     '--allow-file-access-from-files',
+    `--user-data-dir=${userDataDir}`,
     `--remote-debugging-port=${cdpPort}`,
     '--window-size=1920,1080',
     'about:blank'
@@ -396,6 +410,7 @@ async function run() {
     }
   } finally {
     try { chrome.kill('SIGKILL'); } catch (_) {}
+    try { fs.rmSync(userDataDir, { recursive: true, force: true }); } catch (_) {}
   }
 }
 

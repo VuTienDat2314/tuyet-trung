@@ -129,35 +129,95 @@ const TW3KHudV58 = (function createTw3kHudV58() {
     }
   }
 
+  function getActiveFactionMeta() {
+    const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
+    const eraId = (typeof Campaign !== 'undefined' && Campaign.eraId) ? Campaign.eraId : undefined;
+    if (typeof Campaign !== 'undefined' && typeof Campaign.getFactionInfo === 'function') {
+      const info = Campaign.getFactionInfo(pf, eraId);
+      if (info) return info;
+    }
+    if (typeof FACTIONS !== 'undefined' && FACTIONS[pf]) {
+      return { id: pf, ...FACTIONS[pf] };
+    }
+    return { id: pf, name: 'Thế Lực', shortName: pf, leaderId: 'xu_fengnian', color: '#c9a050' };
+  }
+
   function getPlayerArmies() {
     if (typeof Campaign === 'undefined' || !Array.isArray(Campaign.armies)) return [];
-    const pf = Campaign.playerFaction || 'beiliang';
+    const pf = Campaign.playerFaction || 'BL';
     return Campaign.armies.filter((a) => a.faction === pf);
   }
 
-  function buildFallbackRetinueColumns() {
-    const defaultGens = [
-      { id: 'tu_phuong_nien', name: 'Từ Phượng Niên', wx: 'earth', unitWx: 'earth', units: ['beiliang_iron_guard', 'beiliang_iron_guard', 'imperial_shield_wall', 'imperial_shield_wall', 'beiliang_iron_guard', 'imperial_shield_wall'] },
-      { id: 'ly_thuan_cuong', name: 'Lý Thuần Cương', wx: 'metal', unitWx: 'metal', units: ['sword_sect_disciples', 'sword_sect_disciples', 'shadow_blade_guard', 'shadow_blade_guard', 'sword_sect_disciples', 'shadow_blade_guard'] },
-      { id: 'tran_chi_bao',   name: 'Trần Chi Báo',   wx: 'fire',  unitWx: 'fire',  units: ['snow_dragon_cavalry', 'snow_dragon_cavalry', 'heavy_lancer_cavalry', 'heavy_lancer_cavalry', 'snow_dragon_cavalry', 'heavy_lancer_cavalry'] },
-    ];
-    return defaultGens.map((g) => ({
-      generalId: g.id,
-      generalName: g.name,
-      wx: g.wx,
-      units: g.units.map((uid) => ({
-        unitId: uid,
-        name: (typeof ELITE_UNITS_24 !== 'undefined' && ELITE_UNITS_24[uid]?.name) || 'Tinh Binh Bắc Lương',
-        wx: (typeof ELITE_UNITS_24 !== 'undefined' && ELITE_UNITS_24[uid]?.wx) || g.unitWx,
-        count: 120,
-        maxCount: 120,
-        hpPct: 100,
-      })),
-    }));
+  function buildFallbackRetinueColumns(army) {
+    const fMeta = getActiveFactionMeta();
+    const pf = fMeta.id || 'BL';
+    const shortName = fMeta.shortName || fMeta.name || 'Trung Quân';
+    const wxOrder = ['earth', 'metal', 'fire'];
+    const defaultUnitsByWx = {
+      earth: ['beiliang_iron_guard', 'beiliang_iron_guard', 'imperial_shield_wall', 'imperial_shield_wall', 'beiliang_iron_guard', 'imperial_shield_wall'],
+      metal: ['sword_sect_disciples', 'sword_sect_disciples', 'shadow_blade_guard', 'shadow_blade_guard', 'sword_sect_disciples', 'shadow_blade_guard'],
+      fire:  ['snow_dragon_cavalry', 'snow_dragon_cavalry', 'heavy_lancer_cavalry', 'heavy_lancer_cavalry', 'snow_dragon_cavalry', 'heavy_lancer_cavalry'],
+    };
+
+    const chosen = [];
+    const seen = new Set();
+    const addGen = (gid) => {
+      if (!gid || gid === 'none' || seen.has(gid) || chosen.length >= 3) return;
+      const g = (typeof GENERALS !== 'undefined' && GENERALS[gid]) ? GENERALS[gid] : null;
+      if (g) {
+        seen.add(gid);
+        chosen.push({ id: gid, name: g.name || shortName, wx: g.wxClass || wxOrder[chosen.length % 3] });
+      }
+    };
+
+    if (army && Array.isArray(army.squads)) {
+      army.squads.forEach((sq) => addGen(sq && (sq.general || sq.generalId)));
+    }
+    if (army && Array.isArray(army.generalIds)) {
+      army.generalIds.forEach((gid) => addGen(gid));
+    }
+    if (fMeta.leaderId) addGen(fMeta.leaderId);
+
+    if (chosen.length < 3 && typeof GENERALS !== 'undefined' && GENERALS) {
+      Object.entries(GENERALS).forEach(([gid, g]) => {
+        if (chosen.length >= 3 || gid === 'none' || !g) return;
+        if (g.faction === pf || (Array.isArray(g.factions) && g.factions.includes(pf))) {
+          addGen(gid);
+        }
+      });
+    }
+
+    const roleTitles = [`Chủ Soái ${shortName}`, `Tiên Phong ${shortName}`, `Hậu Quân ${shortName}`];
+    while (chosen.length < 3) {
+      const idx = chosen.length;
+      chosen.push({
+        id: fMeta.leaderId || 'xu_fengnian',
+        name: roleTitles[idx] || `Tướng Lĩnh ${shortName}`,
+        wx: wxOrder[idx % wxOrder.length],
+      });
+    }
+
+    return chosen.slice(0, 3).map((g, idx) => {
+      const unitWx = wxOrder.includes(g.wx) ? g.wx : wxOrder[idx % 3];
+      const uList = defaultUnitsByWx[unitWx] || defaultUnitsByWx.earth;
+      return {
+        generalId: g.id,
+        generalName: g.name,
+        wx: unitWx,
+        units: uList.map((uid) => ({
+          unitId: uid,
+          name: (typeof ELITE_UNITS_24 !== 'undefined' && ELITE_UNITS_24[uid]?.name) || 'Tinh Binh',
+          wx: (typeof ELITE_UNITS_24 !== 'undefined' && ELITE_UNITS_24[uid]?.wx) || unitWx,
+          count: 120,
+          maxCount: 120,
+          hpPct: 100,
+        })),
+      };
+    });
   }
 
   function extractRetinueColumns(army) {
-    if (!army) return buildFallbackRetinueColumns();
+    if (!army) return buildFallbackRetinueColumns(null);
     // Try v52 3-General Retinue Engine first
     if (typeof RetinueEngineV52 !== 'undefined' && typeof RetinueEngineV52.ensureArmyRetinue === 'function') {
       try {
@@ -183,7 +243,7 @@ const TW3KHudV58 = (function createTw3kHudV58() {
               });
             }
             return {
-              generalId: r.generalId || 'tu_phuong_nien',
+              generalId: r.generalId || getActiveFactionMeta().leaderId || 'xu_fengnian',
               generalName: gen?.name || r.generalName || 'Tướng Lĩnh',
               wx,
               units: sixUnits,
@@ -192,16 +252,18 @@ const TW3KHudV58 = (function createTw3kHudV58() {
         }
       } catch (_) {}
     }
-    return buildFallbackRetinueColumns();
+    return buildFallbackRetinueColumns(army);
   }
 
   function renderRetinueDockHtml() {
+    const fMeta = getActiveFactionMeta();
     const armies = getPlayerArmies();
     if (_activeArmyIdx >= armies.length) _activeArmyIdx = 0;
     const activeArmy = armies[_activeArmyIdx] || null;
     const cols = extractRetinueColumns(activeArmy);
 
-    const tabsHtml = (armies.length > 0 ? armies : [{ name: 'Bắc Lương Đại Quân' }]).slice(0, 4).map((a, idx) => {
+    const fallbackArmyLabel = `Quân Đoàn ${fMeta.shortName || fMeta.name || 'Trung Quân'}`;
+    const tabsHtml = (armies.length > 0 ? armies : [{ name: fallbackArmyLabel }]).slice(0, 4).map((a, idx) => {
       const label = a.name || `Quân Đoàn ${idx + 1}`;
       return `<button type="button" class="tw3k-v58-army-tab tw3k-interactive ${idx === _activeArmyIdx ? 'active' : ''}" data-army-idx="${idx}">${label}</button>`;
     }).join('');
@@ -376,7 +438,7 @@ const TW3KHudV58 = (function createTw3kHudV58() {
 
       if (e.target.closest && e.target.closest('#tw3kV58LeaderCutout')) {
         if (typeof Campaign !== 'undefined' && typeof Campaign.openGrandChamberV55 === 'function') {
-          Campaign.openGrandChamberV55('character', { genId: 'tu_phuong_nien' });
+          Campaign.openGrandChamberV55('character', { genId: getActiveFactionMeta().leaderId || 'xu_fengnian' });
         }
         return;
       }
@@ -400,17 +462,47 @@ const TW3KHudV58 = (function createTw3kHudV58() {
       }
 
       if (e.target.closest && e.target.closest('#tw3kV58SaveBtn')) {
-        if (typeof UltimatePersistenceV56 !== 'undefined' && UltimatePersistenceV56.saveUnified) {
-          UltimatePersistenceV56.saveUnified();
-        }
+        try {
+          if (typeof Campaign !== 'undefined' && typeof Campaign.saveGame === 'function') {
+            Campaign.saveGame();
+          }
+          if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.saveSlot === 'function') {
+            TW3KDesktopFinaleV72.saveSlot('autosave');
+          } else if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.saveUnifiedSlot === 'function') {
+            TW3KUnifiedSaveFinaleV85.saveUnifiedSlot('autosave');
+          }
+          if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.saveUnifiedSlot === 'function' &&
+              !(typeof TW3KDesktopFinaleV72 !== 'undefined' && TW3KDesktopFinaleV72._v85SaveWrapped)) {
+            TW3KUnifiedSaveFinaleV85.saveUnifiedSlot('autosave');
+          }
+          if (typeof Campaign !== 'undefined' && typeof Campaign.log === 'function') {
+            Campaign.log('Đã lưu chiến dịch thành công.', 'info');
+          }
+        } catch (_) {}
         return;
       }
 
       if (e.target.closest && e.target.closest('#tw3kV58LoadBtn')) {
-        if (typeof UltimatePersistenceV56 !== 'undefined' && UltimatePersistenceV56.loadUnified) {
-          UltimatePersistenceV56.loadUnified();
+        try {
+          if (typeof Campaign !== 'undefined' && typeof Campaign.loadGame === 'function') {
+            Campaign.loadGame();
+          }
+          if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.loadUnifiedSlot === 'function') {
+            TW3KUnifiedSaveFinaleV85.loadUnifiedSlot('autosave');
+          } else if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.loadSlot === 'function') {
+            TW3KDesktopFinaleV72.loadSlot('autosave');
+          }
           sync();
-        }
+          if (typeof TW3KUiStateMenusV106 !== 'undefined' && typeof TW3KUiStateMenusV106.syncActiveFactionHud === 'function') {
+            TW3KUiStateMenusV106.syncActiveFactionHud();
+          }
+          if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.syncEntities3D === 'function') {
+            TW3KMap3DV59.syncEntities3D();
+          }
+          if (typeof TW3KLivingMap3DV68 !== 'undefined' && typeof TW3KLivingMap3DV68.refreshAll === 'function') {
+            TW3KLivingMap3DV68.refreshAll();
+          }
+        } catch (_) {}
         return;
       }
     });
@@ -444,7 +536,14 @@ const TW3KHudV58 = (function createTw3kHudV58() {
       foodNetEl.textContent = fn;
       if (foodNetEl.classList) foodNetEl.classList.toggle('neg', fn.includes('-'));
     }
-    if (citiesEl) citiesEl.textContent = readText('campCitiesCount', '4/9');
+    if (citiesEl) {
+      if (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities) && Campaign.cities.length > 0) {
+        const owned = Campaign.cities.filter((c) => c.owner === Campaign.playerFaction).length;
+        citiesEl.textContent = `${owned}/${Campaign.cities.length}`;
+      } else {
+        citiesEl.textContent = readText('campCitiesCount', '0/0');
+      }
+    }
     if (dqEl) dqEl.textContent = readText('campDragonQi', '46').split(' ')[0];
     if (presEl) presEl.textContent = readText('campPrestigeVal', 'Phiên Vương');
 
@@ -461,22 +560,16 @@ const TW3KHudV58 = (function createTw3kHudV58() {
       wheelImg.style.transform = `rotate(${angle}deg)`;
     }
 
-    // Sync Faction & Leader cutout
-    const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'beiliang';
-    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[pf]) ? FACTIONS[pf] : { name: 'Bắc Lương', color: '#b91c1c' };
+    // Sync Faction & Leader cutout dynamically
+    const fInfo = getActiveFactionMeta();
     const fnameEl = byId('tw3kV58FactionName');
-    if (fnameEl) fnameEl.textContent = fInfo.name || 'Bắc Lương';
+    if (fnameEl) fnameEl.textContent = fInfo.name || fInfo.shortName || 'Thế Lực';
 
-    const leaderMap = {
-      beiliang: 'tu_phuong_nien',
-      beimang:  'thac_bat_bo_tat',
-      lyduong:  'tao_truong_khanh',
-      xuanthu:  'khuong_ne',
-    };
-    const leaderId = leaderMap[pf] || 'tu_phuong_nien';
+    const leaderId = fInfo.leaderId || 'xu_fengnian';
     const cutoutEl = byId('tw3kV58LeaderCutout');
     if (cutoutEl && typeof TW3KArtPackV57 !== 'undefined') {
       cutoutEl.src = TW3KArtPackV57.getPortraitPath(leaderId, 'full');
+      cutoutEl.alt = fInfo.name || fInfo.shortName || 'Thủ Lĩnh';
     }
 
     // Re-render 3x6 Retinue Dock

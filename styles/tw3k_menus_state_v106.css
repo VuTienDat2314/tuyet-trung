@@ -45,6 +45,30 @@ body[data-ui-screen="CHIEN_DICH"] #factionSelectModal {
   pointer-events: none !important;
 }
 
+/* Campaign 3D Canvas & Projected City/Army Labels strictly visible on CHIEN_DICH */
+body[data-ui-screen="CHIEN_DICH"]:not(.tw3k-v59-3d-off) #campaignCanvas3D {
+  display: block !important;
+  visibility: visible !important;
+  z-index: 3;
+}
+body[data-ui-screen="CHIEN_DICH"]:not(.tw3k-v59-3d-off) #tw3kV59LabelsLayer {
+  display: block !important;
+  visibility: visible !important;
+  z-index: 18 !important;
+  pointer-events: none;
+}
+body[data-ui-screen="CHIEN_DICH"]:not(.tw3k-v59-3d-off) #tw3kV59LabelsLayer .tw3k-v59-city-label,
+body[data-ui-screen="CHIEN_DICH"]:not(.tw3k-v59-3d-off) #tw3kV59LabelsLayer .tw3k-v59-army-label {
+  pointer-events: auto !important;
+}
+
+/* Campaign labels never leak into Battle Screen */
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV59LabelsLayer {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
 /* Show/hide Main Menu & Faction Select overlays strictly by state */
 #tw3kMainMenuV106,
 #tw3kFactionSelectV106 {

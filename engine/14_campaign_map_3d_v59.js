@@ -169,6 +169,9 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   let _terrainUniforms = null;
   let _cityMeshes = [];
   let _armyMeshes = [];
+  let _cityLabelEls = new Map();
+  let _armyLabelEls = new Map();
+  let _initializing = false;
   let _roadGroup = null;
   let _animId = 0;
   let _clock = null;
@@ -185,14 +188,27 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     dragging: false,
     lastX: 0,
     lastY: 0,
+    downX: 0,
+    downY: 0,
   };
+
+  function getFactionColor(fid) {
+    if (typeof Campaign !== 'undefined' && typeof Campaign.getFactionInfo === 'function') {
+      const info = Campaign.getFactionInfo(fid, Campaign.eraId);
+      if (info && info.color) return info.color;
+    }
+    if (typeof FACTIONS !== 'undefined' && FACTIONS[fid] && FACTIONS[fid].color) {
+      return FACTIONS[fid].color;
+    }
+    return '#b91c1c';
+  }
 
   function mapToWorld(cx, cy) {
     const fw = (typeof FIELD_W !== 'undefined') ? FIELD_W : 1100;
     const fh = (typeof FIELD_H !== 'undefined') ? FIELD_H : 640;
     const wx = ((cx / fw) - 0.5) * WORLD_W;
     const wz = ((cy / fh) - 0.5) * WORLD_H;
-    return { x: wx, z: wz };
+    return { x: wx, y: estimateElevation(wx, wz), z: wz };
   }
 
   function estimateElevation(wx, wz) {
@@ -264,8 +280,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
   function buildCity3DMesh(THREE, city) {
     const group = new THREE.Group();
-    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[city.owner]) ? FACTIONS[city.owner] : { color: '#b91c1c' };
-    const fCol = new THREE.Color(fInfo.color || '#b91c1c');
+    const fCol = new THREE.Color(getFactionColor(city.owner));
 
     // Stone plinth & ramparts
     const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6256, roughness: 0.85, metalness: 0.08 });
@@ -304,8 +319,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
   function buildArmy3DMesh(THREE, army) {
     const group = new THREE.Group();
-    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[army.faction]) ? FACTIONS[army.faction] : { color: '#b91c1c' };
-    const fCol = new THREE.Color(fInfo.color || '#b91c1c');
+    const fCol = new THREE.Color(getFactionColor(army.faction));
 
     // Selection ring on terrain
     const ring = new THREE.Mesh(
@@ -344,8 +358,106 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     return group;
   }
 
+  function selectCityById(cityId) {
+    if (!cityId || typeof Campaign === 'undefined' || !Array.isArray(Campaign.cities)) return false;
+    const clickedCity = Campaign.cities.find((c) => c.id === cityId);
+    if (!clickedCity) return false;
+
+    const pf = Campaign.playerFaction;
+    const armies = Array.isArray(Campaign.armies) ? Campaign.armies : [];
+    const selArmy = armies.find((a) => a.id === Campaign.selectedArmyId && a.faction === pf);
+    if (selArmy && !selArmy.moved && selArmy.cityId !== clickedCity.id && typeof Campaign.moveArmyTo === 'function') {
+      const curCity = Campaign.cities.find((c) => c.id === selArmy.cityId);
+      if (curCity && Array.isArray(curCity.links) && curCity.links.includes(clickedCity.id)) {
+        Campaign.moveArmyTo(selArmy, clickedCity);
+        syncEntities3D();
+        return true;
+      }
+    }
+
+    Campaign.selectedCityId = clickedCity.id;
+    const myHere = armies.find((a) => a.cityId === clickedCity.id && a.faction === pf);
+    Campaign.selectedArmyId = myHere ? myHere.id : null;
+    if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
+    updateProjectedLabels();
+    return true;
+  }
+
+  function selectArmyById(armyId) {
+    if (!armyId || typeof Campaign === 'undefined' || !Array.isArray(Campaign.armies)) return false;
+    const clickedArmy = Campaign.armies.find((a) => a.id === armyId);
+    if (!clickedArmy) return false;
+
+    Campaign.selectedArmyId = clickedArmy.id;
+    if (clickedArmy.cityId) Campaign.selectedCityId = clickedArmy.cityId;
+    if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
+    updateProjectedLabels();
+    return true;
+  }
+
+  function ensureLabelsLayer() {
+    if (typeof document === 'undefined' || !document.body) return null;
+    let layer = document.getElementById('tw3kV59LabelsLayer');
+    if (!layer) {
+      layer = document.createElement('div');
+      layer.id = 'tw3kV59LabelsLayer';
+      document.body.appendChild(layer);
+    }
+    return layer;
+  }
+
+  function rebuildLabelElements() {
+    const layer = ensureLabelsLayer();
+    if (!layer) return;
+    layer.innerHTML = '';
+    _cityLabelEls.clear();
+    _armyLabelEls.clear();
+
+    _cityMeshes.forEach((m) => {
+      const cityId = m.userData.cityId;
+      const el = document.createElement('div');
+      el.className = 'tw3k-v59-city-label';
+      el.dataset.cityId = cityId;
+      const dot = document.createElement('span');
+      dot.className = 'tw3k-v59-city-dot';
+      dot.style.background = getFactionColor(m.userData.owner);
+      el.appendChild(dot);
+      el.appendChild(document.createTextNode(String(m.userData.name || cityId || '')));
+      el.style.display = 'none';
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectCityById(cityId);
+      });
+      layer.appendChild(el);
+      _cityLabelEls.set(cityId, el);
+    });
+
+    _armyMeshes.forEach((m) => {
+      const armyId = m.userData.armyId;
+      const el = document.createElement('div');
+      el.className = 'tw3k-v59-army-label';
+      el.dataset.armyId = armyId;
+      const dot = document.createElement('span');
+      dot.className = 'tw3k-v59-army-dot';
+      dot.style.background = getFactionColor(m.userData.faction);
+      el.appendChild(dot);
+      el.appendChild(document.createTextNode(String(m.userData.name || armyId || '')));
+      el.style.display = 'none';
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        selectArmyById(armyId);
+      });
+      layer.appendChild(el);
+      _armyLabelEls.set(armyId, el);
+    });
+  }
+
   function syncEntities3D() {
-    if (!_webglReady || !_scene || typeof window === 'undefined' || !window.THREE) return;
+    if (typeof window === 'undefined' || !window.THREE) return;
+    if (!_webglReady || !_scene) {
+      if (!_initializing) initWebGLScene();
+      return;
+    }
     const THREE = window.THREE;
 
     // Clear old meshes
@@ -355,7 +467,10 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     _armyMeshes = [];
     if (_roadGroup) { _scene.remove(_roadGroup); _roadGroup = null; }
 
-    if (typeof Campaign === 'undefined') return;
+    if (typeof Campaign === 'undefined') {
+      rebuildLabelElements();
+      return;
+    }
 
     // 3D Cities
     if (Array.isArray(Campaign.cities)) {
@@ -389,38 +504,68 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
         }
       }
     }
+
+    rebuildLabelElements();
+    updateProjectedLabels();
   }
 
   function updateProjectedLabels() {
-    const layer = document.getElementById('tw3kV59LabelsLayer');
+    const layer = ensureLabelsLayer();
     if (!layer || !_camera || !_enabled || !_webglReady || typeof window === 'undefined' || !window.THREE) return;
-    const THREE = window.THREE;
-    const w = window.innerWidth || 1920;
-    const h = window.innerHeight || 1080;
-    const factions = (typeof FACTIONS !== 'undefined') ? FACTIONS : {};
-    const htmlParts = [];
+    if ((_cityMeshes.length > 0 && _cityLabelEls.size !== _cityMeshes.length) ||
+        (_armyMeshes.length > 0 && _armyLabelEls.size !== _armyMeshes.length)) {
+      rebuildLabelElements();
+    }
+    const w = window.innerWidth || 1280;
+    const h = window.innerHeight || 720;
+    const selectedCityId = (typeof Campaign !== 'undefined') ? Campaign.selectedCityId : null;
+    const selectedArmyId = (typeof Campaign !== 'undefined') ? Campaign.selectedArmyId : null;
 
     _cityMeshes.forEach((m) => {
+      const el = _cityLabelEls.get(m.userData.cityId);
+      if (!el) return;
       const pos = m.position.clone();
       pos.y += 3.6;
       pos.project(_camera);
-      if (pos.z > 1.0) return;
       const sx = (pos.x * 0.5 + 0.5) * w;
       const sy = (-pos.y * 0.5 + 0.5) * h;
-      if (sx < -80 || sx > w + 80 || sy < 52 || sy > h - 160) return;
-      const fCol = factions[m.userData.owner]?.color || '#b91c1c';
-      htmlParts.push(
-        `<div class="tw3k-v59-city-label" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" data-city-id="${m.userData.cityId}"><span class="tw3k-v59-city-dot" style="background:${fCol}"></span>${m.userData.name}</div>`
-      );
+      const visible = pos.z <= 1.0 && sx >= -60 && sx <= w + 60 && sy >= 40 && sy <= h - 72;
+      if (!visible) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+      el.classList.toggle('selected', m.userData.cityId === selectedCityId);
     });
-    layer.innerHTML = htmlParts.join('');
+
+    _armyMeshes.forEach((m) => {
+      const el = _armyLabelEls.get(m.userData.armyId);
+      if (!el) return;
+      const pos = m.position.clone();
+      pos.y += 2.6;
+      pos.project(_camera);
+      const sx = (pos.x * 0.5 + 0.5) * w;
+      const sy = (-pos.y * 0.5 + 0.5) * h + 18;
+      const visible = pos.z <= 1.0 && sx >= -60 && sx <= w + 60 && sy >= 40 && sy <= h - 72;
+      if (!visible) {
+        el.style.display = 'none';
+        return;
+      }
+      el.style.display = 'block';
+      el.style.left = `${sx.toFixed(1)}px`;
+      el.style.top = `${sy.toFixed(1)}px`;
+      el.classList.toggle('selected', m.userData.armyId === selectedArmyId);
+    });
   }
 
   function initWebGLScene() {
-    if (_webglReady || typeof window === 'undefined' || !window.THREE) return false;
+    if (_webglReady || _initializing || typeof window === 'undefined' || !window.THREE) return false;
     const canvas = document.getElementById('campaignCanvas3D');
     if (!canvas) return false;
     const THREE = window.THREE;
+    _initializing = true;
 
     try {
       _renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -479,12 +624,14 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
       _clock = new THREE.Clock();
       _webglReady = true;
+      _initializing = false;
       syncEntities3D();
       bind3DControls(canvas);
       startLoop();
       return true;
     } catch (err) {
       console.warn('TW3KMap3DV59 WebGL2 fallback to 2D:', err);
+      _initializing = false;
       _webglReady = false;
       return false;
     }
@@ -498,6 +645,39 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       _camState.dragging = true;
       _camState.lastX = e.clientX;
       _camState.lastY = e.clientY;
+      _camState.downX = e.clientX;
+      _camState.downY = e.clientY;
+    });
+    canvas.addEventListener('mouseup', (e) => {
+      const dx = Math.abs(e.clientX - _camState.downX);
+      const dy = Math.abs(e.clientY - _camState.downY);
+      if (dx >= 6 || dy >= 6) return;
+      if (!_enabled || !_webglReady || !_camera || typeof window === 'undefined' || !window.THREE) return;
+      if (typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.uiScreen !== 'CHIEN_DICH') return;
+
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const THREE = window.THREE;
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, _camera);
+      const hits = raycaster.intersectObjects([..._armyMeshes, ..._cityMeshes], true);
+      if (!hits.length) return;
+      let node = hits[0].object;
+      while (node) {
+        if (node.userData && node.userData.type === 'army' && node.userData.armyId) {
+          selectArmyById(node.userData.armyId);
+          return;
+        }
+        if (node.userData && node.userData.type === 'city' && node.userData.cityId) {
+          selectCityById(node.userData.cityId);
+          return;
+        }
+        node = node.parent;
+      }
     });
     window.addEventListener('mouseup', () => { _camState.dragging = false; });
     window.addEventListener('mousemove', (e) => {
@@ -532,6 +712,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       _camera.aspect = (window.innerWidth || 1920) / (window.innerHeight || 1080);
       _camera.updateProjectionMatrix();
       _renderer.setSize(window.innerWidth || 1920, window.innerHeight || 1080);
+      updateProjectedLabels();
     });
   }
 
@@ -582,11 +763,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       c3d.id = 'campaignCanvas3D';
       wrap.appendChild(c3d);
     }
-    if (!document.getElementById('tw3kV59LabelsLayer')) {
-      const layer = document.createElement('div');
-      layer.id = 'tw3kV59LabelsLayer';
-      document.body.appendChild(layer);
-    }
+    ensureLabelsLayer();
 
     // Inject 3D/2D & Fog toggles into v58 utility row if present
     const utilRow = document.querySelector && document.querySelector('.tw3k-v58-util-row');
@@ -607,15 +784,35 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       window.addEventListener('tw3k:three-ready', () => initWebGLScene(), { once: true });
     }
 
-    // Hook Campaign.endTurn to refresh 3D season & Fog of War
-    if (typeof Campaign !== 'undefined' && !Campaign.__v59Hooked && typeof Campaign.endTurn === 'function') {
-      Campaign.__v59Hooked = true;
-      const origEndTurn = Campaign.endTurn.bind(Campaign);
-      Campaign.endTurn = function patchedEndTurnV59(...args) {
-        const res = origEndTurn(...args);
-        syncEntities3D();
-        return res;
-      };
+    // Hook Campaign lifecycle methods to refresh 3D entities, season & Fog of War
+    if (typeof Campaign !== 'undefined') {
+      if (!Campaign.__v59Hooked && typeof Campaign.endTurn === 'function') {
+        Campaign.__v59Hooked = true;
+        const origEndTurn = Campaign.endTurn.bind(Campaign);
+        Campaign.endTurn = function patchedEndTurnV59(...args) {
+          const res = origEndTurn(...args);
+          syncEntities3D();
+          return res;
+        };
+      }
+      if (!Campaign.__v59StartHooked && typeof Campaign.startNewCampaign === 'function') {
+        Campaign.__v59StartHooked = true;
+        const origStart = Campaign.startNewCampaign.bind(Campaign);
+        Campaign.startNewCampaign = function patchedStartNewCampaignV59(...args) {
+          const res = origStart(...args);
+          syncEntities3D();
+          return res;
+        };
+      }
+      if (!Campaign.__v59MoveHooked && typeof Campaign.moveArmyTo === 'function') {
+        Campaign.__v59MoveHooked = true;
+        const origMove = Campaign.moveArmyTo.bind(Campaign);
+        Campaign.moveArmyTo = function patchedMoveArmyToV59(...args) {
+          const res = origMove(...args);
+          syncEntities3D();
+          return res;
+        };
+      }
     }
     return true;
   }
@@ -665,6 +862,10 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     setFogEnabled,
     panCamera,
     mapToWorld,
+    estimateElevation,
+    updateProjectedLabels,
+    selectCityById,
+    selectArmyById,
     getScene: () => _scene,
     getRenderer: () => _renderer,
     getState,

@@ -40,14 +40,25 @@
     return typeof document !== 'undefined' && document.body && typeof document.getElementById === 'function';
   }
 
+  let _syncingHud = false;
+
   function hasSavedCampaign() {
     try {
       if (typeof localStorage === 'undefined') return false;
-      return Boolean(
+      if (
+        localStorage.getItem('tw3k_unified_v85_slot_autosave') ||
+        localStorage.getItem('tw3k_save_slot_autosave') ||
         localStorage.getItem('tw3k_unified_save_v85') ||
         localStorage.getItem('tuyet_trung_campaign_save') ||
         localStorage.getItem('tuyet_trung_save_slot_1')
-      );
+      ) {
+        return true;
+      }
+      for (let i = 0; i < (localStorage.length || 0); i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('tw3k_unified_v85_slot_')) return true;
+      }
+      return false;
     } catch (_) {
       return false;
     }
@@ -91,6 +102,32 @@
     return './assets/portraits/xu_fengnian_full.webp';
   }
 
+  function syncCampaignMap3D() {
+    if (_screen !== 'CHIEN_DICH') return;
+    if (typeof TW3KMap3DV59 !== 'undefined') {
+      if (typeof TW3KMap3DV59.getState === 'function' && !TW3KMap3DV59.getState().mounted && typeof TW3KMap3DV59.mount === 'function') {
+        TW3KMap3DV59.mount();
+      }
+      if (typeof TW3KMap3DV59.syncEntities3D === 'function') {
+        TW3KMap3DV59.syncEntities3D();
+      }
+    }
+    if (typeof TW3KLivingMap3DV68 !== 'undefined' && typeof TW3KLivingMap3DV68.refreshAll === 'function') {
+      TW3KLivingMap3DV68.refreshAll();
+    }
+    if (typeof window !== 'undefined' && typeof window.dispatchEvent === 'function' && typeof Event === 'function') {
+      window.dispatchEvent(new Event('resize'));
+      if (typeof requestAnimationFrame === 'function') {
+        requestAnimationFrame(() => {
+          window.dispatchEvent(new Event('resize'));
+          if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.updateProjectedLabels === 'function') {
+            TW3KMap3DV59.updateProjectedLabels();
+          }
+        });
+      }
+    }
+  }
+
   function setScreen(nextScreen) {
     const valid = VALID_SCREENS.includes(nextScreen) ? nextScreen : 'MENU_CHINH';
     _screen = valid;
@@ -104,6 +141,7 @@
         renderFactionSelect();
       } else if (valid === 'CHIEN_DICH') {
         syncActiveFactionHud();
+        syncCampaignMap3D();
       }
     }
     return { ok: true, screen: _screen, microAllowed: MICRO_ALLOWED };
@@ -186,12 +224,18 @@
 
     bind('v106ContinueBtn', () => {
       if (!canContinue) return;
-      if (typeof TW3KUnifiedSaveV85 !== 'undefined' && typeof TW3KUnifiedSaveV85.loadUnified === 'function') {
-        try { TW3KUnifiedSaveV85.loadUnified(); } catch (_) {}
-      } else if (typeof Campaign !== 'undefined' && typeof Campaign.loadGame === 'function') {
+      if (typeof Campaign !== 'undefined' && typeof Campaign.loadGame === 'function') {
         try { Campaign.loadGame(); } catch (_) {}
       }
+      if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.loadUnifiedSlot === 'function') {
+        try { TW3KUnifiedSaveFinaleV85.loadUnifiedSlot('autosave'); } catch (_) {}
+      } else if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.loadSlot === 'function') {
+        try { TW3KDesktopFinaleV72.loadSlot('autosave'); } catch (_) {}
+      }
       setScreen('CHIEN_DICH');
+      if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') {
+        try { TW3KHudV58.sync(); } catch (_) {}
+      }
     });
 
     bind('v106NewCampaignBtn', () => {
@@ -203,14 +247,16 @@
       if (typeof TW3KCustomBattleEncyclopediaV103 !== 'undefined' && typeof TW3KCustomBattleEncyclopediaV103.launchCustomBattle === 'function') {
         TW3KCustomBattleEncyclopediaV103.launchCustomBattle('culocdo_clash');
       }
-      if (typeof TW3KBattle3DV62 !== 'undefined' && typeof TW3KBattle3DV62.open === 'function') {
-        setScreen('CHIEN_TRUONG');
-        TW3KBattle3DV62.open();
+      if (typeof TW3KBattle3DV62 !== 'undefined') {
+        const openFn = TW3KBattle3DV62.openArena || TW3KBattle3DV62.open;
+        if (typeof openFn === 'function') {
+          setScreen('CHIEN_TRUONG');
+          openFn();
+        }
       }
     });
 
     bind('v106EncyclopediaBtn', () => {
-      setScreen('CHIEN_DICH');
       if (typeof TW3KCustomBattleEncyclopediaV103 !== 'undefined' && typeof TW3KCustomBattleEncyclopediaV103.openPanel === 'function') {
         TW3KCustomBattleEncyclopediaV103.openPanel('encyclopedia');
       }
@@ -396,6 +442,10 @@
 
     if (typeof Campaign.gold === 'number') setText('tw3kV58Gold', Math.round(Campaign.gold));
     if (typeof Campaign.food === 'number') setText('tw3kV58Food', Math.round(Campaign.food));
+    if (Array.isArray(Campaign.cities) && Campaign.cities.length > 0) {
+      const owned = Campaign.cities.filter((c) => c.owner === fid).length;
+      setText('tw3kV58Cities', `${owned}/${Campaign.cities.length}`);
+    }
     return { ok: true, factionId: fid, factionName: f.name, eraId };
   }
 
@@ -418,6 +468,7 @@
     }
     setScreen('CHIEN_DICH');
     const synced = syncActiveFactionHud();
+    syncCampaignMap3D();
     return {
       ok: true,
       screen: _screen,
@@ -450,29 +501,35 @@
       }
     }
 
-    if (typeof TW3KHudV58 !== 'undefined' && !TW3KHudV58._v106Hooked && typeof TW3KHudV58.syncHud === 'function') {
+    if (typeof TW3KHudV58 !== 'undefined' && !TW3KHudV58._v106Hooked && typeof TW3KHudV58.sync === 'function') {
       TW3KHudV58._v106Hooked = true;
-      const origSync = TW3KHudV58.syncHud.bind(TW3KHudV58);
-      TW3KHudV58.syncHud = function patchedSyncHudV106(...args) {
-        const r = origSync(...args);
-        if (_screen === 'CHIEN_DICH') syncActiveFactionHud();
-        return r;
+      const origSync = TW3KHudV58.sync.bind(TW3KHudV58);
+      TW3KHudV58.sync = function patchedSyncV106(...args) {
+        if (_syncingHud) return origSync(...args);
+        _syncingHud = true;
+        try {
+          const r = origSync(...args);
+          if (_screen === 'CHIEN_DICH') syncActiveFactionHud();
+          return r;
+        } finally {
+          _syncingHud = false;
+        }
       };
     }
 
     if (typeof TW3KBattle3DV62 !== 'undefined' && !TW3KBattle3DV62._v106Hooked) {
       TW3KBattle3DV62._v106Hooked = true;
-      if (typeof TW3KBattle3DV62.open === 'function') {
-        const origOpenBattle = TW3KBattle3DV62.open.bind(TW3KBattle3DV62);
-        TW3KBattle3DV62.open = function patchedOpenBattleV106(...args) {
+      if (typeof TW3KBattle3DV62.openArena === 'function') {
+        const origOpenArena = TW3KBattle3DV62.openArena.bind(TW3KBattle3DV62);
+        TW3KBattle3DV62.openArena = function patchedOpenArenaV106(...args) {
           setScreen('CHIEN_TRUONG');
-          return origOpenBattle(...args);
+          return origOpenArena(...args);
         };
       }
-      if (typeof TW3KBattle3DV62.close === 'function') {
-        const origCloseBattle = TW3KBattle3DV62.close.bind(TW3KBattle3DV62);
-        TW3KBattle3DV62.close = function patchedCloseBattleV106(...args) {
-          const r = origCloseBattle(...args);
+      if (typeof TW3KBattle3DV62.closeArena === 'function') {
+        const origCloseArena = TW3KBattle3DV62.closeArena.bind(TW3KBattle3DV62);
+        TW3KBattle3DV62.closeArena = function patchedCloseArenaV106(...args) {
+          const r = origCloseArena(...args);
           setScreen('CHIEN_DICH');
           return r;
         };

@@ -74,7 +74,12 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   function _toWorld(cx, cy) {
     if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.mapToWorld === 'function') {
       const p = TW3KMap3DV59.mapToWorld(cx, cy);
-      if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) return p;
+      if (p && Number.isFinite(p.x) && Number.isFinite(p.z)) {
+        const y = Number.isFinite(p.y)
+          ? p.y
+          : (typeof TW3KMap3DV59.estimateElevation === 'function' ? TW3KMap3DV59.estimateElevation(p.x, p.z) : 1.5);
+        return { x: p.x, y, z: p.z };
+      }
     }
     return { x: ((cx || 500) - 500) * 0.18, y: 1.5, z: ((cy || 300) - 300) * 0.18 };
   }
@@ -391,12 +396,23 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   }
 
   function hookCampaign() {
-    if (typeof Campaign === 'undefined' || Campaign.__v68Hooked) return;
-    Campaign.__v68Hooked = true;
-    if (typeof Campaign.endTurn === 'function') {
-      const origEnd = Campaign.endTurn.bind(Campaign);
-      Campaign.endTurn = function patchedEndTurnV68(...args) {
-        const res = origEnd(...args);
+    if (typeof Campaign === 'undefined') return;
+    if (!Campaign.__v68Hooked) {
+      Campaign.__v68Hooked = true;
+      if (typeof Campaign.endTurn === 'function') {
+        const origEnd = Campaign.endTurn.bind(Campaign);
+        Campaign.endTurn = function patchedEndTurnV68(...args) {
+          const res = origEnd(...args);
+          refreshAll();
+          return res;
+        };
+      }
+    }
+    if (!Campaign.__v68StartHooked && typeof Campaign.startNewCampaign === 'function') {
+      Campaign.__v68StartHooked = true;
+      const origStart = Campaign.startNewCampaign.bind(Campaign);
+      Campaign.startNewCampaign = function patchedStartNewCampaignV68(...args) {
+        const res = origStart(...args);
         refreshAll();
         return res;
       };

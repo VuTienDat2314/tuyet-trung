@@ -160,11 +160,72 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     }
   }
 
+  function hasDom() {
+    return typeof document !== 'undefined' && document.body && typeof document.createElement === 'function' && typeof document.body.appendChild === 'function';
+  }
+
+  function ensureTutorialModal() {
+    if (!hasDom()) return null;
+    let modal = document.getElementById('tw3kV104TutorialModal');
+    if (modal) return modal;
+    modal = document.createElement('div');
+    modal.id = 'tw3kV104TutorialModal';
+    modal.style.cssText = 'display:none;position:fixed;inset:0;z-index:9970;background:rgba(8,6,5,0.82);backdrop-filter:blur(4px);align-items:center;justify-content:center;padding:16px;font-family:system-ui,-apple-system,sans-serif;color:#f2e4c7;';
+    document.body.appendChild(modal);
+
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) {
+        closeTutorial();
+        return;
+      }
+      if (e.target.closest && e.target.closest('[data-v104-prev]')) { prevStep(); return; }
+      if (e.target.closest && e.target.closest('[data-v104-next]')) { nextStep(); return; }
+      if (e.target.closest && e.target.closest('[data-v104-skip]')) { skipTutorial(); return; }
+      if (e.target.closest && e.target.closest('[data-v104-close]')) { closeTutorial(); return; }
+    });
+    return modal;
+  }
+
+  function syncTutorialOverlayDom() {
+    if (!hasDom()) return;
+    if (!state.tutorialActive) {
+      const existing = document.getElementById('tw3kV104TutorialModal');
+      if (existing) existing.style.display = 'none';
+      return;
+    }
+    const modal = ensureTutorialModal();
+    if (!modal) return;
+    const isFirst = state.currentStepIndex <= 0;
+    const isLast = state.currentStepIndex >= TUTORIAL_STEPS_8_V104.length - 1;
+
+    modal.style.display = 'flex';
+    modal.innerHTML = `
+      <div role="dialog" aria-label="Hướng Dẫn Tương Tác" style="position:relative;max-width:860px;width:95vw;max-height:88vh;overflow-y:auto;background:linear-gradient(180deg,#1a130e,#0f0b08);border:1.5px solid rgba(212,175,100,0.62);border-radius:10px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,0.85);">
+        <button type="button" data-v104-close="1" style="position:absolute;top:12px;right:14px;padding:4px 10px;border-radius:5px;border:1px solid rgba(196,155,82,0.45);background:rgba(54,28,22,0.92);color:#f5e5c4;font-size:12px;font-weight:700;cursor:pointer;">✕ Đóng</button>
+        ${renderTutorialOverlayHtml()}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(196,155,82,0.28);">
+          <button type="button" data-v104-skip="1" style="padding:7px 14px;border-radius:5px;border:1px solid rgba(180,145,84,0.34);background:rgba(32,24,18,0.9);color:#c8b698;font-size:12px;font-weight:700;cursor:pointer;">Bỏ qua</button>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" data-v104-prev="1" ${isFirst ? 'disabled' : ''} style="padding:7px 14px;border-radius:5px;border:1px solid rgba(196,155,82,0.42);background:rgba(36,27,20,0.92);color:#f0dec0;font-size:12px;font-weight:700;cursor:${isFirst ? 'not-allowed' : 'pointer'};opacity:${isFirst ? '0.45' : '1'};">← Quay lại</button>
+            <button type="button" data-v104-next="1" style="padding:7px 16px;border-radius:5px;border:1px solid #e6be6c;background:linear-gradient(180deg,#8b1c1c,#5c1010);color:#fff6e0;font-size:12px;font-weight:800;cursor:pointer;">${isLast ? 'Hoàn tất ✓' : 'Tiếp theo →'}</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function startTutorial(stepIndex = 0) {
     state.tutorialActive = true;
     state.currentStepIndex = Math.max(0, Math.min(TUTORIAL_STEPS_8_V104.length - 1, stepIndex));
     savePersisted();
+    syncTutorialOverlayDom();
     return { ok: true, step: TUTORIAL_STEPS_8_V104[state.currentStepIndex], progressPct: getProgressPct() };
+  }
+
+  function closeTutorial() {
+    state.tutorialActive = false;
+    syncTutorialOverlayDom();
+    return { ok: true, tutorialActive: false };
   }
 
   function nextStep() {
@@ -175,17 +236,20 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     if (state.currentStepIndex < TUTORIAL_STEPS_8_V104.length - 1) {
       state.currentStepIndex++;
       savePersisted();
+      syncTutorialOverlayDom();
       return { ok: true, finished: false, step: TUTORIAL_STEPS_8_V104[state.currentStepIndex], progressPct: getProgressPct() };
     }
     state.tutorialCompleted = true;
     state.tutorialActive = false;
     savePersisted();
+    syncTutorialOverlayDom();
     return { ok: true, finished: true, step: null, progressPct: 100 };
   }
 
   function prevStep() {
     if (state.currentStepIndex > 0) state.currentStepIndex--;
     savePersisted();
+    syncTutorialOverlayDom();
     return { ok: true, step: TUTORIAL_STEPS_8_V104[state.currentStepIndex], progressPct: getProgressPct() };
   }
 
@@ -193,6 +257,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     state.tutorialActive = false;
     state.tutorialCompleted = true;
     savePersisted();
+    syncTutorialOverlayDom();
     return { ok: true, skipped: true };
   }
 
@@ -202,6 +267,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     state.completedSteps = [];
     state.tutorialCompleted = false;
     savePersisted();
+    syncTutorialOverlayDom();
     return { ok: true, step: TUTORIAL_STEPS_8_V104[0] };
   }
 
@@ -241,6 +307,16 @@ const TW3KTutorialUxHotkeysV104 = (() => {
 
     if (binding.action === 'toggle_tutorial') {
       state.tutorialActive = !state.tutorialActive;
+      syncTutorialOverlayDom();
+    } else if (binding.action === 'close_active_modal') {
+      if (state.tutorialActive) closeTutorial();
+      if (typeof window !== 'undefined' && window.TW3KCustomBattleEncyclopediaV103?.closePanel) {
+        window.TW3KCustomBattleEncyclopediaV103.closePanel();
+      }
+    } else if (binding.action === 'open_encyclopedia') {
+      if (typeof window !== 'undefined' && window.TW3KCustomBattleEncyclopediaV103?.openPanel) {
+        window.TW3KCustomBattleEncyclopediaV103.openPanel('encyclopedia');
+      }
     } else if (binding.action === 'toggle_audio_mute' && typeof window !== 'undefined' && window.TW3KAudioExpansionV102?.toggleChannelMute) {
       window.TW3KAudioExpansionV102.toggleChannelMute('master');
     } else if (binding.action === 'battle_speed_1x' && typeof App !== 'undefined' && App) {
@@ -266,7 +342,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
       <div class="flex items-start gap-4 border-b border-[#5a3b2c] pb-4 mb-4">
         <img src="${ADVISOR_META_V104.portrait}" alt="${ADVISOR_META_V104.name}" class="w-20 h-20 rounded border border-[#d4af37] object-cover" />
         <div class="flex-1">
-          <div class="text-xs uppercase tracking-wider text-[#d4af37]">HƯỚNG DẪN TƯƠNG TÁC • BƯỚC ${step.stepNumber}/${TUTORIAL_STEPS_8_V104.length} (v104.0)</div>
+          <div class="text-xs uppercase tracking-wider text-[#d4af37]">HƯỚNG DẪN TƯƠNG TÁC • BƯỚC ${step.stepNumber}/${TUTORIAL_STEPS_8_V104.length}</div>
           <h3 class="text-lg font-bold text-[#f8de97] mt-0.5">${step.title}</h3>
           <p class="text-sm text-[#e6d5b8] mt-1">“${step.advisorLine}”</p>
           <div class="text-xs text-emerald-300 mt-1.5">👉 ${step.actionHint}</div>
@@ -321,6 +397,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     CONTEXT_TOOLTIPS_V104,
     mount,
     startTutorial,
+    closeTutorial,
     nextStep,
     prevStep,
     skipTutorial,
@@ -334,6 +411,14 @@ const TW3KTutorialUxHotkeysV104 = (() => {
 
   if (typeof window !== 'undefined') {
     window.TW3KTutorialUxHotkeysV104 = api;
+  }
+
+  if (typeof document !== 'undefined' && document.body && typeof window !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => mount());
+    } else {
+      setTimeout(() => mount(), 60);
+    }
   }
 
   return api;

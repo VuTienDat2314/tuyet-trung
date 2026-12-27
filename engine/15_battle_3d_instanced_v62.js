@@ -33,6 +33,47 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
   let _speed = 1;
   let _camPreset = 'overview';
   let _simTime = 0;
+  let _arenaOpts = null;
+
+  function resolveFactionLabel(fid, fallback) {
+    if (!fid) return fallback;
+    if (typeof Campaign !== 'undefined' && typeof Campaign.getFactionInfo === 'function') {
+      const info = Campaign.getFactionInfo(fid, Campaign.eraId);
+      if (info && (info.shortName || info.name)) return info.shortName || info.name;
+    }
+    if (typeof FACTIONS !== 'undefined' && FACTIONS[fid]) {
+      return FACTIONS[fid].shortName || FACTIONS[fid].name || fallback;
+    }
+    return fallback;
+  }
+
+  function resolveBattleFactionNames() {
+    const pf = (_arenaOpts && _arenaOpts.playerFaction)
+      || (typeof Campaign !== 'undefined' && Campaign.playerFaction)
+      || 'BL';
+    let ef = (_arenaOpts && _arenaOpts.enemyFaction)
+      || (typeof Campaign !== 'undefined' && Campaign.pendingBattle && (Campaign.pendingBattle.enemyFaction || Campaign.pendingBattle.defenderFaction))
+      || null;
+    if (!ef && typeof Campaign !== 'undefined') {
+      if (Array.isArray(Campaign.cities) && Campaign.selectedCityId) {
+        const selCity = Campaign.cities.find((c) => c.id === Campaign.selectedCityId);
+        if (selCity && selCity.owner && selCity.owner !== pf) ef = selCity.owner;
+      }
+      if (!ef && Array.isArray(Campaign.armies)) {
+        const foeArmy = Campaign.armies.find((a) => a.faction && a.faction !== pf);
+        if (foeArmy) ef = foeArmy.faction;
+      }
+      if (!ef && typeof START_DATES !== 'undefined' && Campaign.eraId && START_DATES[Campaign.eraId]?.factions) {
+        ef = START_DATES[Campaign.eraId].factions.find((id) => id !== pf) || null;
+      }
+    }
+    return {
+      playerFaction: pf,
+      enemyFaction: ef,
+      playerName: resolveFactionLabel(pf, 'Quân Ta'),
+      enemyName: resolveFactionLabel(ef, 'Địch Quân'),
+    };
+  }
 
   let _regiments = [];   // 36 regiments (18 player + 18 enemy)
   let _soldiers = [];    // 1,080 soldier instance records
@@ -369,6 +410,7 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
   }
 
   function buildArenaHtml() {
+    const fNames = resolveBattleFactionNames();
     const formBtns = FORMATIONS_6.map((f) =>
       `<button type="button" class="tw3k-v62-btn ${f.id === _formationId ? 'active' : ''}" data-v62-form="${f.id}" title="${f.desc}">${f.name}</button>`
     ).join('');
@@ -376,12 +418,12 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     return `
       <canvas id="tw3kBattle3DCanvas"></canvas>
       <div class="tw3k-v62-hud-top">
-        <div style="font-weight:800;font-size:15px;color:#f8e6be">⚔ CHIẾN TRƯỜNG 3D AUTO-BATTLER (1.080 TINH BINH · KHÔNG MICRO)</div>
+        <div style="font-weight:800;font-size:15px;color:#f8e6be">⚔ CHIẾN TRƯỜNG 3D TỰ ĐỘNG (1.080 TINH BINH · 0-MICRO)</div>
         <div class="tw3k-v62-bop-wrap">
           <div style="width:100%;display:flex;justify-content:space-between;font-size:12px;font-weight:700">
-            <span style="color:#fca5a5">Bắc Lương: <strong id="tw3kV62PAlive">540</strong></span>
+            <span style="color:#fca5a5"><span id="tw3kV62PName">${fNames.playerName}</span>: <strong id="tw3kV62PAlive">540</strong></span>
             <span id="tw3kV62PhaseLbl" style="color:#f6d37b">Dàn Trận Tiền Chiến</span>
-            <span style="color:#93c5fd">Bắc Mãng: <strong id="tw3kV62EAlive">540</strong></span>
+            <span style="color:#93c5fd"><span id="tw3kV62EName">${fNames.enemyName}</span>: <strong id="tw3kV62EAlive">540</strong></span>
           </div>
           <div class="tw3k-v62-bop-bar">
             <div id="tw3kV62BopFill" class="tw3k-v62-bop-player" style="width:50%"></div>
@@ -409,20 +451,26 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
 
   function syncHud() {
     const t = getTelemetry();
+    const fNames = resolveBattleFactionNames();
+    const pNameEl = document.getElementById('tw3kV62PName');
+    const eNameEl = document.getElementById('tw3kV62EName');
     const pEl = document.getElementById('tw3kV62PAlive');
     const eEl = document.getElementById('tw3kV62EAlive');
     const bEl = document.getElementById('tw3kV62BopFill');
     const phEl = document.getElementById('tw3kV62PhaseLbl');
+    if (pNameEl) pNameEl.textContent = fNames.playerName;
+    if (eNameEl) eNameEl.textContent = fNames.enemyName;
     if (pEl) pEl.textContent = String(t.playerAlive);
     if (eEl) eEl.textContent = String(t.enemyAlive);
     if (bEl && bEl.style) bEl.style.width = `${t.balancePct}%`;
     if (phEl) phEl.textContent = t.phase === 'deploy' ? 'Dàn Trận Tiền Chiến' : (t.phase === 'fighting' ? `Đang Giao Chiến (${t.speed}×)` : 'Trận Chiến Kết Thúc');
   }
 
-  function openArena() {
+  function openArena(opts = null) {
+    _arenaOpts = (opts && typeof opts === 'object') ? { ...opts } : null;
     _open = true;
     _phase = 'deploy';
-    buildArmies(_formationId);
+    buildArmies((_arenaOpts && _arenaOpts.formationId) || _formationId);
     const el = document.getElementById('tw3kBattle3DOverlayV62');
     if (el) {
       el.classList.remove('hidden');
@@ -492,6 +540,8 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     CAMERA_PRESETS,
     BATTLE_BG,
     mount,
+    open: openArena,
+    close: closeArena,
     openArena,
     closeArena,
     buildArmies,
