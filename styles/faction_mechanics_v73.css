@@ -1,0 +1,38 @@
+/* TW3K Unique Faction Mechanics Bar v73.0 */
+#tw3kV73FactionMechanicBar {
+  position: fixed;
+  bottom: 12px;
+  left: 16px;
+  z-index: 9875;
+  width: min(540px, 46vw);
+  pointer-events: auto;
+}
+#tw3kV73FactionMechanicBar.hidden { display: none !important; }
+
+.tw3k-v73-bar {
+  background: linear-gradient(180deg, rgba(24, 17, 13, 0.95), rgba(13, 9, 7, 0.97));
+  border: 1.5px solid rgba(214, 178, 106, 0.6);
+  border-radius: 10px;
+  padding: 8px 12px;
+  color: #f4e6c8;
+  font-family: 'Noto Serif', Georgia, serif;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.6);
+}
+.tw3k-v73-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; font-size: 12px; }
+.tw3k-v73-title { color: #f8e4bc; }
+.tw3k-v73-tier { background: rgba(132, 28, 28, 0.9); border: 1px solid #f6d37b; border-radius: 4px; padding: 1px 6px; font-size: 10.5px; color: #fff4d8; font-weight: 700; }
+.tw3k-v73-ftabs { margin-left: auto; display: flex; gap: 3px; }
+.tw3k-v73-ftab {
+  background: rgba(42, 31, 23, 0.9); color: #cbb68e; border: 1px solid rgba(214, 178, 106, 0.35);
+  border-radius: 4px; padding: 1px 5px; font-size: 10px; cursor: pointer; font-weight: 700;
+}
+.tw3k-v73-ftab.active { background: #8b1e1e; color: #fff5da; border-color: #f6d37b; }
+.tw3k-v73-meter { height: 8px; background: rgba(48, 36, 28, 0.95); border-radius: 4px; overflow: hidden; margin-bottom: 7px; }
+.tw3k-v73-fill { height: 100%; transition: width 0.25s ease; }
+.tw3k-v73-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.tw3k-v73-pbtn {
+  flex: 1; background: linear-gradient(180deg, rgba(64, 44, 24, 0.95), rgba(40, 28, 16, 0.95));
+  color: #f8e6be; border: 1px solid rgba(246, 211, 123, 0.55); border-radius: 6px;
+  padding: 5px 8px; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.tw3k-v73-pbtn:disabled { opacity: 0.45; cursor: not-allowed; }

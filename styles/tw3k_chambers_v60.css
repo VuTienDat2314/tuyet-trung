@@ -1,0 +1,302 @@
+/* =========================================================================
+   PHASE 60 (v60.0): 1:1 TW:3K CHARACTER CHAMBER & 40-NODE PLUM-BLOSSOM TREE
+   ========================================================================= */
+
+.tw3k-v60-overlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 90;
+  overflow: hidden;
+  font-family: 'Noto Serif', 'Georgia', serif;
+  color: #f3e8d2;
+}
+
+.tw3k-v60-topbar {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 54px;
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(16, 12, 9, 0.94) 0%, rgba(16, 12, 9, 0.72) 75%, transparent 100%);
+  border-bottom: 1px solid rgba(212, 172, 98, 0.35);
+  z-index: 15;
+}
+
+.tw3k-v60-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #f8e6be;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+
+.tw3k-v60-close-btn {
+  padding: 6px 16px;
+  background: linear-gradient(180deg, #7f1d1d, #450a0a);
+  border: 1px solid #e6be6c;
+  border-radius: 3px;
+  color: #fff6dc;
+  font-weight: 700;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.tw3k-v60-close-btn:hover {
+  filter: brightness(1.15);
+}
+
+/* ---------------- CHARACTER CHAMBER 1:1 TW:3K ---------------- */
+.tw3k-v60-char-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: url('../assets/ui/character_chamber_bg_2k.webp') center/cover no-repeat;
+  display: grid;
+  grid-template-columns: 330px 1fr 430px;
+  padding-top: 56px;
+}
+
+.tw3k-v60-char-left {
+  padding: 16px 18px;
+  background: linear-gradient(90deg, rgba(14, 11, 9, 0.90) 0%, rgba(18, 14, 11, 0.76) 85%, transparent 100%);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tw3k-v60-roster-strip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+.tw3k-v60-roster-chip {
+  width: 54px;
+  height: 68px;
+  border: 1px solid rgba(208, 169, 98, 0.45);
+  border-radius: 3px;
+  overflow: hidden;
+  cursor: pointer;
+  flex-shrink: 0;
+  background: #17120e;
+}
+.tw3k-v60-roster-chip.active {
+  border: 2px solid #f5cf76;
+  box-shadow: 0 0 12px rgba(245, 207, 118, 0.5);
+}
+.tw3k-v60-roster-chip img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+}
+
+.tw3k-v60-wx-bars {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tw3k-v60-wx-row {
+  display: grid;
+  grid-template-columns: 92px 1fr 34px;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.tw3k-v60-wx-track {
+  height: 7px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.tw3k-v60-wx-fill {
+  height: 100%;
+  border-radius: 99px;
+}
+
+/* Center Hero Arena + 5 Bronze Medallions Arc */
+.tw3k-v60-hero-arena {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: visible;
+}
+
+.tw3k-v60-hero-full {
+  height: 82vh;
+  max-height: 820px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.65));
+  z-index: 4;
+  pointer-events: none;
+}
+
+.tw3k-v60-medallion {
+  position: absolute;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(28, 22, 16, 0.92) 45%, rgba(14, 10, 8, 0.96) 100%);
+  border: 2px solid #d4a84f;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.62);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 8;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.tw3k-v60-medallion:hover {
+  transform: scale(1.1);
+  box-shadow: 0 0 22px rgba(242, 198, 104, 0.85);
+}
+.tw3k-v60-medallion img {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+}
+.tw3k-v60-medallion-lbl {
+  position: absolute;
+  bottom: -20px;
+  padding: 1px 8px;
+  font-size: 10px;
+  font-weight: 700;
+  color: #f8e8c4;
+  background: rgba(16, 12, 9, 0.88);
+  border: 1px solid rgba(212, 172, 98, 0.45);
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+/* Horseshoe placement around full-body general */
+.tw3k-v60-medallion[data-slot="weapon"]    { left: 10%; top: 18%; }
+.tw3k-v60-medallion[data-slot="armour"]    { left: 7%;  top: 46%; }
+.tw3k-v60-medallion[data-slot="mount"]     { left: 14%; top: 73%; }
+.tw3k-v60-medallion[data-slot="follower"]  { right: 10%; top: 24%; }
+.tw3k-v60-medallion[data-slot="accessory"] { right: 9%;  top: 58%; }
+
+/* Right 3x5 Wu Xing Skill Grid */
+.tw3k-v60-char-right {
+  padding: 18px 22px;
+  background: linear-gradient(270deg, rgba(244, 236, 218, 0.94) 0%, rgba(238, 228, 206, 0.86) 86%, transparent 100%);
+  color: #241b13;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tw3k-v60-skill-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 10px;
+  padding: 12px;
+  background: rgba(34, 24, 16, 0.08);
+  border: 1px solid rgba(120, 88, 48, 0.32);
+  border-radius: 4px;
+}
+
+.tw3k-v60-skill-node {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid #8a6c40;
+  background: radial-gradient(circle at 35% 30%, #3a2d21, #1a140f);
+  color: #f6e7c5;
+  font-size: 10px;
+  font-weight: 700;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3px;
+  cursor: pointer;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.tw3k-v60-skill-node.unlocked {
+  border-color: #f2c45a;
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.65);
+  background: radial-gradient(circle at 35% 30%, #7c2d12, #29130a);
+}
+.tw3k-v60-skill-node:hover {
+  transform: scale(1.1);
+}
+
+/* ---------------- 40-NODE PLUM-BLOSSOM REFORM TREE ---------------- */
+.tw3k-v60-reforms-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: url('../assets/ui/plum_tree_bg_2k.webp') center/cover no-repeat;
+}
+
+#tw3kV60PetalsCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.tw3k-v60-plum-nodes {
+  position: absolute;
+  inset: 54px 0 0 0;
+  z-index: 10;
+}
+
+.tw3k-v60-plum-node {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid rgba(90, 68, 44, 0.72);
+  background: radial-gradient(circle at 35% 30%, rgba(250, 242, 224, 0.96), rgba(214, 198, 168, 0.94));
+  color: #241910;
+  font-size: 13px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.tw3k-v60-plum-node:hover {
+  transform: translate(-50%, -50%) scale(1.18);
+  z-index: 20;
+}
+.tw3k-v60-plum-node.unlocked {
+  color: #fff8e7;
+  border-color: #fde08d;
+  box-shadow: 0 0 18px rgba(220, 38, 38, 0.75);
+}
+.tw3k-v60-plum-node[data-branch="wood"].unlocked  { background: radial-gradient(circle, #22c55e, #14532d); }
+.tw3k-v60-plum-node[data-branch="fire"].unlocked  { background: radial-gradient(circle, #ef4444, #7f1d1d); }
+.tw3k-v60-plum-node[data-branch="earth"].unlocked { background: radial-gradient(circle, #eab308, #713f12); }
+.tw3k-v60-plum-node[data-branch="metal"].unlocked { background: radial-gradient(circle, #a855f7, #4c1d95); }
+.tw3k-v60-plum-node[data-branch="water"].unlocked { background: radial-gradient(circle, #3b82f6, #1e3a8a); }
+
+.tw3k-v60-reform-card {
+  position: absolute;
+  bottom: 20px;
+  left: 24px;
+  width: 390px;
+  padding: 16px 18px;
+  background: rgba(18, 14, 11, 0.93);
+  border: 1px solid rgba(212, 172, 98, 0.65);
+  border-radius: 4px;
+  color: #f4e8d1;
+  z-index: 18;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+}

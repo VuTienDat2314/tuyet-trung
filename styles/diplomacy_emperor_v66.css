@@ -1,0 +1,147 @@
+/* ==========================================================================
+   PHASE 66 (v66.0): MULTI-CLAUSE DIPLOMACY, VASSALS/COALITIONS & 3 EMPERORS
+   ========================================================================== */
+
+#tw3kV66DiploEmperorModal {
+  position: fixed;
+  inset: 0;
+  z-index: 9870;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 30%, rgba(30, 23, 16, 0.95), rgba(10, 8, 7, 0.98));
+  color: #f3ead8;
+  font-family: 'Noto Serif', Georgia, serif;
+  overflow: hidden;
+  user-select: none;
+}
+#tw3kV66DiploEmperorModal.hidden { display: none !important; }
+
+.v66-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px;
+  border-bottom: 1px solid rgba(212, 175, 102, 0.4);
+  background: linear-gradient(180deg, rgba(16, 13, 10, 0.96), rgba(16, 13, 10, 0.8));
+}
+.v66-title h2 { margin: 0; font-size: 22px; color: #f0cf85; letter-spacing: 0.05em; }
+.v66-title p { margin: 2px 0 0; font-size: 12px; color: #c4b59b; }
+.v66-tabs { display: flex; align-items: center; gap: 8px; }
+.v66-tab-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 159, 89, 0.42);
+  background: rgba(30, 24, 18, 0.9);
+  color: #d6c8ad;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v66-tab-btn.active {
+  background: linear-gradient(180deg, #9b2c2c, #6e1818);
+  border-color: #f4d58d;
+  color: #fff8e7;
+}
+.v66-close-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 159, 89, 0.45);
+  background: rgba(34, 27, 20, 0.9);
+  color: #e6c680;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.v66-body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 28px 24px;
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  gap: 18px;
+  overflow: hidden;
+}
+.v66-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(197, 159, 89, 0.35);
+  background: linear-gradient(180deg, rgba(25, 20, 15, 0.95), rgba(14, 11, 9, 0.95));
+  overflow-y: auto;
+}
+.v66-section-lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #d4ad63;
+}
+.v66-score-pill {
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 700;
+  font-size: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.v66-score-pill.pos { background: rgba(21, 128, 61, 0.28); border: 1px solid #22c55e; color: #bbf7d0; }
+.v66-score-pill.neg { background: rgba(153, 27, 27, 0.32); border: 1px solid #ef4444; color: #fecaca; }
+
+.v66-clause-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.v66-btn {
+  padding: 9px 12px;
+  border-radius: 7px;
+  border: 1px solid rgba(197, 159, 89, 0.38);
+  background: rgba(38, 29, 21, 0.92);
+  color: #f3ead8;
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+.v66-btn:hover { border-color: #f4d58d; }
+.v66-btn.gold {
+  background: linear-gradient(180deg, #b45309, #78350f);
+  border-color: #fde68a;
+  color: #fffbeb;
+  font-weight: 700;
+  text-align: center;
+}
+.v66-btn.crimson {
+  background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+  border-color: #fca5a5;
+  color: #fff5f5;
+  font-weight: 700;
+  text-align: center;
+}
+
+.v66-seat-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.v66-seat-card {
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(244, 213, 141, 0.45);
+  background: linear-gradient(180deg, rgba(44, 30, 19, 0.94), rgba(20, 14, 10, 0.95));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.v66-top-btn {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(251, 191, 36, 0.65);
+  background: linear-gradient(180deg, rgba(161, 98, 7, 0.94), rgba(113, 63, 18, 0.94));
+  color: #fffbeb;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}

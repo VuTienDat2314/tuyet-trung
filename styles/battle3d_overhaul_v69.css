@@ -1,0 +1,85 @@
+/* TW3K Battle 3D Overhaul v69.0 — Lacquer & Imperial Gold Battle Controls */
+#tw3kV69BattleControls {
+  position: fixed;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9850;
+  pointer-events: auto;
+  max-width: 96vw;
+}
+#tw3kV69BattleControls.hidden { display: none !important; }
+
+.tw3k-v69-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 16px;
+  padding: 8px 16px;
+  background: linear-gradient(180deg, rgba(24, 18, 14, 0.94), rgba(14, 10, 8, 0.96));
+  border: 1px solid rgba(214, 178, 106, 0.55);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  color: #f4e6c8;
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 12px;
+}
+
+.tw3k-v69-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.tw3k-v69-label {
+  color: #d6b672;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  font-size: 11px;
+}
+
+.tw3k-v69-pill, .tw3k-v69-action, .tw3k-v69-mini {
+  background: rgba(45, 34, 26, 0.88);
+  color: #e9d9b8;
+  border: 1px solid rgba(214, 178, 106, 0.35);
+  border-radius: 5px;
+  padding: 4px 10px;
+  cursor: pointer;
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+
+.tw3k-v69-pill:hover, .tw3k-v69-action:hover, .tw3k-v69-mini:hover {
+  border-color: #f6d37b;
+  color: #fff6df;
+}
+
+.tw3k-v69-pill.active {
+  background: linear-gradient(180deg, #8b1e1e, #5c1010);
+  border-color: #f6d37b;
+  color: #fff3d1;
+}
+
+.tw3k-v69-action {
+  background: linear-gradient(180deg, #9a6b1f, #6a460f);
+  border-color: #f6d37b;
+  color: #fff8e6;
+}
+
+.tw3k-v69-duel-chip, .tw3k-v69-siege-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 10px;
+  background: rgba(34, 24, 18, 0.92);
+  border: 1px solid rgba(246, 211, 123, 0.45);
+  border-radius: 5px;
+  font-size: 11.5px;
+}
+
+.tw3k-v69-vs { color: #f87171; font-weight: 800; }
+.tw3k-v69-win { color: #86efac; }
+.tw3k-v69-breach { color: #fca5a5; }

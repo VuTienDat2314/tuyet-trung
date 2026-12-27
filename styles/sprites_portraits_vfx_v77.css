@@ -1,0 +1,51 @@
+/* Phase 77 (v77.0) — Multi-State 2.5D Sprites, +16 Minor Portraits & 3D Particle VFX */
+#tw3kV77VisualShowcaseModal.hidden { display: none !important; }
+.tw3k-v77-backdrop {
+  position: fixed; inset: 0; z-index: 9720;
+  background: rgba(11, 9, 8, 0.86);
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+}
+.tw3k-v77-panel {
+  width: min(1220px, 96vw); max-height: 92vh; overflow-y: auto;
+  background: linear-gradient(160deg, #1b1613 0%, #110e0c 100%);
+  border: 1.5px solid #c69a53; border-radius: 10px;
+  padding: 20px 24px; color: #f2e8d5; box-shadow: 0 20px 55px rgba(0,0,0,0.78);
+}
+.tw3k-v77-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 1px solid rgba(198,154,83,0.35); padding-bottom: 12px; margin-bottom: 16px;
+}
+.tw3k-v77-header h2 { margin: 0; font-size: 1.18rem; color: #f0cc84; }
+.tw3k-v77-header p { margin: 4px 0 0; font-size: 0.85rem; color: #c7b89c; }
+.tw3k-v77-close {
+  background: #4e1c1c; color: #f8e9d6; border: 1px solid #b5544b;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600;
+}
+.tw3k-v77-section {
+  background: rgba(28, 23, 19, 0.9); border: 1px solid rgba(198,154,83,0.28);
+  border-radius: 8px; padding: 14px; margin-bottom: 14px;
+}
+.tw3k-v77-row-head {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 10px;
+}
+.tw3k-v77-section h3 { margin: 0 0 8px; font-size: 0.92rem; color: #e8c37a; }
+.tw3k-v77-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.tw3k-v77-pill {
+  background: #27201a; color: #e2d5be; border: 1px solid #6b5434;
+  border-radius: 6px; padding: 6px 10px; font-size: 0.8rem; cursor: pointer;
+}
+.tw3k-v77-pill.active { background: #6b4c1e; border-color: #f0cc84; color: #fff6e0; font-weight: 700; }
+.tw3k-v77-sprite-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+.tw3k-v77-sprite-card {
+  background: radial-gradient(circle at center, #332920 0%, #1d1713 100%);
+  border: 1px solid #6b5434; border-radius: 8px; padding: 10px; text-align: center;
+}
+.tw3k-v77-sprite-card img { max-height: 118px; width: auto; object-fit: contain; }
+.tw3k-v77-sprite-label { margin-top: 6px; font-size: 0.78rem; color: #f0cc84; font-weight: 700; }
+.tw3k-v77-port-grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 10px; }
+.tw3k-v77-port-card {
+  background: #221c17; border: 1px solid #5c482e; border-radius: 6px; padding: 6px; text-align: center;
+}
+.tw3k-v77-port-card img { width: 100%; aspect-ratio: 1 / 1; object-fit: cover; border-radius: 4px; border: 1px solid #b58d4b; }
+.tw3k-v77-port-name { margin-top: 5px; font-size: 0.76rem; font-weight: 700; color: #f2e8d5; }
+.tw3k-v77-port-sect { font-size: 0.68rem; color: #bfa984; }

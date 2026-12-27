@@ -1,0 +1,618 @@
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral:wght@600;700;800&display=swap');
+
+    /* === PHASE 41: TW:3K LACQUER, XUAN-PAPER & WU XING DESIGN SYSTEM === */
+    :root {
+      /* Core Parchment & Lacquer Surfaces */
+      --paper-bg: #efe7d6;
+      --paper-bg-deep: #e5dac3;
+      --paper-card: #faf5e9;
+      --paper-card-alt: #f3ead8;
+      --lacquer-dark: #14110f;
+      --lacquer-mid: #211b17;
+      --lacquer-edge: #3a2e25;
+      --ink-dark: #1b1714;
+      --ink-muted: #575049;
+      --border-ink: #cbbca2;
+      --gold-accent: #a67216;
+      --gold-bright: #d4a02c;
+      --gold-hair: rgba(180, 128, 28, 0.34);
+      --beiliang-red: #9b1c1c;
+      --beiliang-crimson: #b91c1c;
+      --beimang-blue: #1e3a5f;
+
+      /* Wu Xing (Ngũ Hành) Semantic Tokens */
+      --wx-fire: #c53024;
+      --wx-fire-soft: #fdebe8;
+      --wx-wood: #23704b;
+      --wx-wood-soft: #e6f4ec;
+      --wx-water: #1d4ed8;
+      --wx-water-soft: #e8f0fe;
+      --wx-earth: #b47b09;
+      --wx-earth-soft: #fbf3dc;
+      --wx-metal: #6b21a8;
+      --wx-metal-soft: #f3e8ff;
+
+      /* Subtle Xuan-paper fiber SVG texture */
+      --xuan-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='0.038'/%3E%3C/svg%3E");
+    }
+
+    html[data-tw3k-theme="obsidian"] {
+      --paper-bg: #111318;
+      --paper-bg-deep: #0b0d11;
+      --paper-card: #191d25;
+      --paper-card-alt: #212631;
+      --ink-dark: #f2ece0;
+      --ink-muted: #b0b6c2;
+      --border-ink: rgba(212, 160, 44, 0.28);
+      --gold-hair: rgba(212, 160, 44, 0.42);
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: var(--paper-bg);
+      background-image:
+        radial-gradient(ellipse at 50% 0%, rgba(212, 160, 44, 0.08), transparent 62%),
+        var(--xuan-grain);
+      color: var(--ink-dark);
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    .font-serif-vn {
+      font-family: 'Spectral', 'Noto Serif', Georgia, serif;
+      letter-spacing: 0.01em;
+    }
+
+    .font-mono {
+      font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Lacquer Top Header Bar */
+    .tw3k-lacquer-header {
+      background: linear-gradient(180deg, #1b1613 0%, #120f0d 100%);
+      border-bottom: 2px solid var(--gold-accent);
+      box-shadow: 0 4px 18px rgba(10, 8, 6, 0.42), inset 0 -1px 0 rgba(250, 204, 21, 0.28);
+      position: relative;
+      z-index: 25;
+    }
+
+    /* Vermilion Imperial Seal Crest */
+    .tw3k-seal-crest {
+      background: radial-gradient(circle at 35% 30%, #c82820 0%, #8f1612 72%, #680f0c 100%);
+      border: 1.5px solid #e2b144;
+      box-shadow: inset 0 0 0 1px rgba(255, 240, 200, 0.22), 0 2px 8px rgba(155, 28, 28, 0.45);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+    .tw3k-seal-crest:hover {
+      transform: scale(1.04);
+      box-shadow: inset 0 0 0 1px rgba(255, 245, 215, 0.35), 0 3px 12px rgba(212, 160, 44, 0.45);
+    }
+
+    /* Wu Xing 5-Element Micro-Dots */
+    .tw3k-wuxing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 6px;
+      vertical-align: middle;
+    }
+    .tw3k-wuxing-dots span {
+      width: 6px;
+      height: 6px;
+      border-radius: 9999px;
+      display: inline-block;
+      box-shadow: 0 0 4px rgba(0,0,0,0.5);
+    }
+
+    /* Upgraded Xuan-Paper & Gold-Hairline Panels */
+    .paper-panel {
+      background: linear-gradient(180deg, var(--paper-card) 0%, var(--paper-card-alt) 100%);
+      background-image: var(--xuan-grain), linear-gradient(180deg, var(--paper-card) 0%, var(--paper-card-alt) 100%);
+      border: 1px solid var(--border-ink);
+      box-shadow:
+        inset 0 0 0 1px rgba(212, 160, 44, 0.16),
+        0 4px 16px rgba(22, 17, 12, 0.09);
+      position: relative;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    /* Obsidian Theme Semantic Overrides for Tailwind Utility Classes inside Panels */
+    html[data-tw3k-theme="obsidian"] .paper-panel {
+      color: var(--ink-dark);
+      box-shadow: inset 0 0 0 1px rgba(212, 160, 44, 0.22), 0 10px 30px rgba(0, 0, 0, 0.45);
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-white,
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-\[\#f3ede0\],
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-\[\#f8f4ea\],
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-\[\#faf6ed\],
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-stone-50,
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-stone-100,
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-amber-50,
+    html[data-tw3k-theme="obsidian"] .paper-panel .bg-emerald-50 {
+      background-color: #202530 !important;
+      border-color: rgba(212, 160, 44, 0.24) !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-stone-900,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-stone-800,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-stone-700,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-amber-950,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-amber-900 {
+      color: #f2ece0 !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-stone-600,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-stone-500 {
+      color: #b4bac6 !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-\[\#9b1c1c\],
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-red-800,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-red-700 {
+      color: #ff8577 !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-emerald-800,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-emerald-700 {
+      color: #6ee7b7 !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-indigo-800,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-blue-800 {
+      color: #93c5fd !important;
+    }
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-amber-800,
+    html[data-tw3k-theme="obsidian"] .paper-panel .text-amber-700 {
+      color: #fcd34d !important;
+    }
+    html[data-tw3k-theme="obsidian"] select,
+    html[data-tw3k-theme="obsidian"] input[type="text"],
+    html[data-tw3k-theme="obsidian"] input[type="number"] {
+      background-color: #161a22 !important;
+      color: #f2ece0 !important;
+      border-color: rgba(212, 160, 44, 0.35) !important;
+    }
+
+    /* Museum War-Table Frame around Campaign & Battle Canvases */
+    #campaignCanvasWrap,
+    #canvasWrap {
+      border: 2px solid #7d5918 !important;
+      box-shadow:
+        inset 0 0 0 2px rgba(20, 16, 12, 0.85),
+        0 10px 28px rgba(15, 11, 8, 0.24) !important;
+    }
+
+    canvas {
+      touch-action: none;
+      display: block;
+    }
+
+    /* Modal Scroll-Unfurl Entrance Animation */
+    @keyframes tw3kScrollUnfurl {
+      0% { opacity: 0; transform: translateY(10px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes tw3kSealStamp {
+      0% { transform: scale(1.06); box-shadow: 0 0 0 0 rgba(197, 48, 36, 0.65); }
+      60% { transform: scale(0.97); box-shadow: 0 0 0 10px rgba(197, 48, 36, 0); }
+      100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(197, 48, 36, 0); }
+    }
+
+    [id$="Modal"]:not(.hidden) > .paper-panel {
+      animation: tw3kScrollUnfurl 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      border: 2px solid var(--gold-accent) !important;
+      box-shadow:
+        0 20px 50px rgba(8, 6, 5, 0.55),
+        inset 0 0 0 1px rgba(250, 204, 21, 0.25) !important;
+    }
+
+    .tw3k-seal-pulse {
+      animation: tw3kSealStamp 0.34s ease-out;
+    }
+
+    /* Tactile Lacquer & Vermilion Buttons */
+    button {
+      transition: transform 0.12s ease, filter 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+    }
+    button:not(:disabled):active {
+      transform: scale(0.97);
+    }
+    button.bg-\[\#9b1c1c\] {
+      background-image: linear-gradient(180deg, #b32222 0%, #8b1717 100%);
+      border: 1px solid rgba(250, 204, 21, 0.35);
+      box-shadow: 0 2px 6px rgba(139, 23, 23, 0.32);
+    }
+    button.bg-\[\#9b1c1c\]:not(:disabled):hover {
+      filter: brightness(1.08);
+      box-shadow: 0 3px 10px rgba(185, 28, 28, 0.44);
+    }
+
+    /* Legibility Floor: Lift cramped 9px-10px utility text to crisp readable scale */
+    .paper-panel .text-\[9px\],
+    .paper-panel .text-\[9\.5px\] {
+      font-size: 11px !important;
+      line-height: 1.42 !important;
+    }
+    .paper-panel .text-\[10px\] {
+      font-size: 11.5px !important;
+      line-height: 1.44 !important;
+    }
+
+    /* Wu Xing Utility Badges */
+    .wx-badge-fire { background: var(--wx-fire-soft); color: var(--wx-fire); border-color: rgba(197, 48, 36, 0.35); }
+    .wx-badge-wood { background: var(--wx-wood-soft); color: var(--wx-wood); border-color: rgba(35, 112, 75, 0.35); }
+    .wx-badge-water { background: var(--wx-water-soft); color: var(--wx-water); border-color: rgba(29, 78, 216, 0.35); }
+    .wx-badge-earth { background: var(--wx-earth-soft); color: var(--wx-earth); border-color: rgba(180, 123, 9, 0.35); }
+    .wx-badge-metal { background: var(--wx-metal-soft); color: var(--wx-metal); border-color: rgba(107, 33, 168, 0.35); }
+
+    /* Custom Antique Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--paper-bg-deep);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #9f8c70;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--gold-accent);
+    }
+
+    /* === PHASE 43: TW:3K MAP-FIRST FLOATING HUD & BRONZE END-TURN SEAL === */
+    .tw3k-telemetry-bar {
+      border-top: 2px solid var(--gold-accent) !important;
+      box-shadow: 0 4px 14px rgba(18, 14, 10, 0.14), inset 0 1px 0 rgba(250, 204, 21, 0.25) !important;
+    }
+    .tw3k-hud-glass {
+      background: linear-gradient(180deg, rgba(22, 18, 15, 0.88) 0%, rgba(13, 11, 9, 0.92) 100%);
+      border: 1px solid rgba(212, 160, 44, 0.55);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 0 0 1px rgba(255, 244, 214, 0.08);
+      backdrop-filter: blur(4px);
+    }
+    .tw3k-faction-medallion {
+      width: 48px;
+      height: 48px;
+      border-radius: 9999px;
+      border: 2px solid #e2b144;
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 245, 215, 0.22);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Spectral', 'Noto Serif', serif;
+      font-weight: 800;
+      font-size: 20px;
+      color: #fef3c7;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+    }
+    .tw3k-hud-orb {
+      width: 32px;
+      height: 32px;
+      border-radius: 9999px;
+      background: linear-gradient(180deg, #27211c 0%, #14110f 100%);
+      border: 1px solid rgba(212, 160, 44, 0.62);
+      color: #fde68a;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+    .tw3k-hud-orb:hover {
+      background: linear-gradient(180deg, #9b1c1c 0%, #6b1212 100%);
+      border-color: #fde047;
+      transform: translateY(-1px);
+    }
+    @keyframes tw3kBronzeReady {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.65), 0 6px 18px rgba(0,0,0,0.55); }
+      50% { box-shadow: 0 0 0 8px rgba(234, 179, 8, 0), 0 6px 20px rgba(234,179,8,0.45); }
+    }
+    .tw3k-bronze-endturn {
+      width: 64px;
+      height: 64px;
+      border-radius: 9999px;
+      background: radial-gradient(circle at 35% 30%, #c88d2c 0%, #8a5612 62%, #4a2d08 100%);
+      border: 2.5px solid #fde047;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55), inset 0 0 0 2px rgba(255, 248, 220, 0.28);
+      color: #fffbeb;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.05;
+      cursor: pointer;
+    }
+    .tw3k-bronze-endturn:hover {
+      filter: brightness(1.12);
+      transform: scale(1.04);
+    }
+    .tw3k-bronze-endturn.tw3k-ready {
+      animation: tw3kBronzeReady 1.9s infinite;
+    }
+
+    /* === PHASE 45: TW:3K BOTTOM UNIT CARD TRAY === */
+    .tw3k-unit-tray {
+      background: linear-gradient(180deg, #1b1714 0%, #110e0c 100%);
+      border-top: 2px solid var(--gold-accent);
+      padding: 8px 10px;
+      display: flex;
+      gap: 7px;
+      overflow-x: auto;
+      align-items: stretch;
+    }
+    .tw3k-unit-card {
+      min-width: 84px;
+      max-width: 96px;
+      flex: 0 0 auto;
+      background: linear-gradient(180deg, #27211c 0%, #171310 100%);
+      border: 1px solid rgba(212, 160, 44, 0.35);
+      border-radius: 6px;
+      padding: 5px 6px;
+      color: #f3ede0;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      position: relative;
+      transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+    .tw3k-unit-card:hover {
+      transform: translateY(-2px);
+      border-color: #fde047;
+    }
+    .tw3k-unit-card.selected {
+      border: 1.5px solid #fde047;
+      box-shadow: 0 0 0 1px rgba(253, 224, 71, 0.4), 0 4px 12px rgba(217, 119, 6, 0.35);
+      background: linear-gradient(180deg, #35271e 0%, #1d1511 100%);
+    }
+    .tw3k-unit-card.routed {
+      opacity: 0.52;
+      border-color: #ef4444;
+    }
+    .tw3k-unit-card.dead {
+      opacity: 0.32;
+      filter: grayscale(0.85);
+    }
+
+    /* === PHASE 47: SCROLL FACTION SELECT, DIPLOMACY SEAL & ILLUSTRATED CHRONICLE === */
+    .tw3k-scroll-frame {
+      position: relative;
+      background: linear-gradient(180deg, #f8f2e4 0%, #efe5cf 50%, #f7f0df 100%);
+      border: 2px solid #9a6b24;
+      box-shadow: 0 24px 55px rgba(10, 8, 6, 0.72), inset 0 0 0 1px rgba(212, 160, 44, 0.35);
+    }
+    html[data-tw3k-theme="obsidian"] .tw3k-scroll-frame {
+      background: linear-gradient(180deg, #1b2029 0%, #141820 50%, #191e27 100%);
+      border-color: rgba(212, 160, 44, 0.55);
+    }
+    .tw3k-scroll-roller {
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3b2618 0%, #8a5a2b 12%, #d4a02c 22%, #6d4320 50%, #d4a02c 78%, #8a5a2b 88%, #3b2618 100%);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45), inset 0 1px 1px rgba(255, 240, 200, 0.4);
+    }
+    .tw3k-faction-scroll-card {
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+      background: linear-gradient(165deg, rgba(250, 245, 233, 0.96) 0%, rgba(240, 231, 211, 0.96) 100%);
+    }
+    html[data-tw3k-theme="obsidian"] .tw3k-faction-scroll-card {
+      background: linear-gradient(165deg, rgba(31, 36, 46, 0.96) 0%, rgba(22, 26, 34, 0.96) 100%);
+    }
+    .tw3k-faction-scroll-card:hover {
+      transform: translateY(-2px);
+      border-color: #b47b09;
+      box-shadow: 0 8px 20px rgba(27, 23, 20, 0.18);
+    }
+    .tw3k-faction-seal-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 28px;
+      height: 28px;
+      border-radius: 5px;
+      border: 1.5px solid currentColor;
+      font-family: 'Spectral', 'Noto Serif', serif;
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+      transform: rotate(-4deg);
+      user-select: none;
+    }
+
+    /* Diplomacy Evaluation Balance Bar & Vermilion Ink-Seal Stamp */
+    .tw3k-diplo-balance-wrap {
+      position: relative;
+      background: linear-gradient(90deg, rgba(155, 28, 28, 0.14) 0%, rgba(180, 123, 9, 0.1) 50%, rgba(35, 112, 75, 0.16) 100%);
+      border: 1px solid #cbbca2;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .tw3k-diplo-bar-track {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #991b1b 0%, #dc2626 35%, #d97706 50%, #16a34a 70%, #15803d 100%);
+      opacity: 0.24;
+      overflow: hidden;
+    }
+    .tw3k-diplo-bar-shell {
+      position: relative;
+      height: 10px;
+      border-radius: 999px;
+      background: #e5dac3;
+      border: 1px solid rgba(120, 96, 62, 0.35);
+      overflow: hidden;
+    }
+    .tw3k-diplo-bar-fill {
+      height: 100%;
+      transition: width 0.28s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+      border-radius: 999px;
+    }
+    .tw3k-diplo-bar-mid {
+      position: absolute;
+      left: 50%;
+      top: -2px;
+      bottom: -2px;
+      width: 2px;
+      background: #78350f;
+      box-shadow: 0 0 4px rgba(255, 255, 255, 0.7);
+      z-index: 2;
+    }
+    .tw3k-seal-stamp {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 6px;
+      border: 2px solid #9b1c1c;
+      color: #9b1c1c;
+      background: rgba(155, 28, 28, 0.08);
+      font-family: 'Spectral', 'Noto Serif', serif;
+      font-weight: 800;
+      font-size: 13px;
+      line-height: 1.05;
+      letter-spacing: 0.06em;
+      transform: rotate(-8deg);
+      box-shadow: inset 0 0 0 1px rgba(155, 28, 28, 0.35);
+      transition: all 0.25s ease;
+      flex-shrink: 0;
+    }
+    .tw3k-seal-stamp.rejected {
+      border-color: #78716c;
+      color: #78716c;
+      background: rgba(120, 113, 108, 0.08);
+      box-shadow: inset 0 0 0 1px rgba(120, 113, 108, 0.25);
+      opacity: 0.72;
+    }
+    .tw3k-seal-stamp.accepted {
+      border-color: #b91c1c;
+      color: #b91c1c;
+      background: radial-gradient(circle, rgba(220, 38, 38, 0.16) 0%, rgba(155, 28, 28, 0.07) 100%);
+      box-shadow: 0 0 0 2px rgba(185, 28, 28, 0.16), inset 0 0 0 1.5px rgba(185, 28, 28, 0.45);
+    }
+    @keyframes tw3kSealSlam {
+      0% { transform: scale(2.1) rotate(-22deg); opacity: 0; }
+      55% { transform: scale(0.92) rotate(-6deg); opacity: 1; }
+      75% { transform: scale(1.05) rotate(-9deg); }
+      100% { transform: scale(1) rotate(-8deg); opacity: 1; }
+    }
+    .tw3k-seal-stamp-slam {
+      animation: tw3kSealSlam 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Illustrated Chronicle Timeline */
+    .tw3k-chronicle-timeline {
+      position: relative;
+      padding-left: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .tw3k-chronicle-timeline::before {
+      content: '';
+      position: absolute;
+      left: 7px;
+      top: 6px;
+      bottom: 6px;
+      width: 2px;
+      background: linear-gradient(180deg, #9b1c1c 0%, #a67216 55%, rgba(166, 114, 22, 0.2) 100%);
+      border-radius: 2px;
+    }
+    .tw3k-chronicle-node {
+      position: relative;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid #d6cbb8;
+      border-radius: 7px;
+      padding: 6px 9px;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    html[data-tw3k-theme="obsidian"] .tw3k-chronicle-node {
+      background: rgba(26, 31, 41, 0.85);
+      border-color: rgba(212, 160, 44, 0.25);
+    }
+    .tw3k-chronicle-node:hover {
+      border-color: #a67216;
+      transform: translateX(2px);
+    }
+    .tw3k-chronicle-dot {
+      position: absolute;
+      left: -20px;
+      top: 9px;
+      width: 11px;
+      height: 11px;
+      border-radius: 999px;
+      border: 2px solid #faf5e9;
+      box-shadow: 0 0 0 1.5px #a67216;
+    }
+    .tw3k-log-entry {
+      border-left: 2px solid #cbbca2;
+      padding-left: 7px;
+      margin-left: 2px;
+    }
+
+    /* === PHASE 48: INK-MIST TRANSITION CURTAIN & RESPONSIVE POLISH === */
+    #tw3kInkTransition {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 50% 48%, rgba(28, 22, 18, 0.92) 0%, rgba(15, 12, 10, 0.96) 55%, rgba(8, 7, 6, 0.98) 100%);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.24s ease;
+    }
+    #tw3kInkTransition.active {
+      visibility: visible;
+      animation: tw3kInkMistSweep 0.62s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes tw3kInkMistSweep {
+      0% { opacity: 0; transform: scale(1.06); }
+      28% { opacity: 0.96; transform: scale(1); }
+      68% { opacity: 0.92; transform: scale(1); }
+      100% { opacity: 0; transform: scale(0.98); visibility: hidden; }
+    }
+    .tw3k-ink-emblem {
+      width: 78px;
+      height: 78px;
+      border-radius: 12px;
+      border: 2.5px solid #d4a02c;
+      background: radial-gradient(circle, rgba(155, 28, 28, 0.92) 0%, rgba(100, 18, 18, 0.96) 100%);
+      color: #fef3c7;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'Spectral', 'Noto Serif', serif;
+      font-size: 38px;
+      font-weight: 800;
+      box-shadow: 0 0 36px rgba(212, 160, 44, 0.42), inset 0 0 0 2px rgba(254, 243, 199, 0.28);
+      transform: rotate(-4deg);
+    }
+    .tw3k-ink-subtitle {
+      margin-top: 12px;
+      font-family: 'Spectral', 'Noto Serif', serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #fde68a;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+    }
+    @media (max-width: 768px) {
+      #campaignCanvasWrap { height: 410px !important; }
+      #tw3kMapHudPill { padding: 4px 8px !important; font-size: 10px !important; gap: 6px !important; }
+      #tw3kBronzeEndTurnBtn { width: 60px !important; height: 60px !important; }
+      #tw3kUnitCardTray { -webkit-overflow-scrolling: touch; scroll-snap-type: x proximity; padding: 6px !important; }
+      .tw3k-unit-card { scroll-snap-align: start; min-width: 112px !important; }
+      #courtTabBar { gap: 4px !important; }
+      #courtTabBar button { padding: 5px 8px !important; font-size: 10.5px !important; }
+    }

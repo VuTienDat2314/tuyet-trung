@@ -1,0 +1,189 @@
+/* ==========================================================================
+   PHASE 65 (v65.0): UNDERCOVER SPY NETWORK & DYNAMIC FAMILY TREE CHAMBER
+   ========================================================================== */
+
+#tw3kV65SpyFamilyModal {
+  position: fixed;
+  inset: 0;
+  z-index: 9860;
+  display: flex;
+  flex-direction: column;
+  background: radial-gradient(circle at 50% 35%, rgba(28, 22, 17, 0.94), rgba(10, 8, 7, 0.98));
+  color: #f3ead8;
+  font-family: 'Noto Serif', Georgia, serif;
+  overflow: hidden;
+  user-select: none;
+}
+#tw3kV65SpyFamilyModal.hidden { display: none !important; }
+
+.v65-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 28px;
+  border-bottom: 1px solid rgba(197, 159, 89, 0.38);
+  background: linear-gradient(180deg, rgba(16, 13, 10, 0.96), rgba(16, 13, 10, 0.78));
+}
+.v65-title h2 {
+  margin: 0;
+  font-size: 22px;
+  color: #e8c982;
+  letter-spacing: 0.06em;
+}
+.v65-title p {
+  margin: 2px 0 0;
+  font-size: 12px;
+  color: #bfb199;
+}
+.v65-tabs {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.v65-tab-btn {
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 159, 89, 0.4);
+  background: rgba(30, 24, 18, 0.88);
+  color: #d6c8ad;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.v65-tab-btn.active {
+  background: linear-gradient(180deg, #9b2c2c, #6e1818);
+  border-color: #f3d287;
+  color: #fff8e7;
+}
+.v65-close-btn {
+  padding: 7px 14px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 159, 89, 0.45);
+  background: rgba(34, 27, 20, 0.9);
+  color: #e6c680;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.v65-body {
+  flex: 1;
+  min-height: 0;
+  padding: 18px 28px 24px;
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 18px;
+  overflow: hidden;
+}
+
+.v65-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 10px;
+  border: 1px solid rgba(197, 159, 89, 0.34);
+  background: linear-gradient(180deg, rgba(25, 20, 15, 0.94), rgba(14, 11, 9, 0.94));
+  overflow-y: auto;
+}
+.v65-section-lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #d4ad63;
+  margin-bottom: 4px;
+}
+
+.v65-spy-card {
+  padding: 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(197, 159, 89, 0.32);
+  background: rgba(34, 26, 20, 0.86);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.v65-spy-card.selected {
+  border-color: #f0cf85;
+  box-shadow: 0 0 14px rgba(185, 28, 28, 0.35);
+}
+.v65-meter-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+}
+.v65-meter {
+  flex: 1;
+  height: 8px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+.v65-meter-fill { height: 100%; border-radius: 99px; }
+
+.v65-action-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.v65-action-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(197, 159, 89, 0.36);
+  background: linear-gradient(180deg, rgba(42, 32, 23, 0.92), rgba(24, 18, 13, 0.92));
+  color: #f3ead8;
+  cursor: pointer;
+}
+.v65-action-btn:hover { border-color: #f2d289; }
+
+/* Family Tree Nodes */
+.v65-tree-canvas {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.v65-gen-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: stretch;
+}
+.v65-member-card {
+  min-width: 210px;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(197, 159, 89, 0.38);
+  background: linear-gradient(135deg, rgba(38, 28, 20, 0.95), rgba(18, 14, 11, 0.95));
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.v65-member-card.ruler {
+  border-color: #f5d38c;
+  box-shadow: 0 0 18px rgba(234, 179, 8, 0.25);
+}
+.v65-member-card.heir {
+  border-color: #dc2626;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.3);
+}
+.v65-badge {
+  display: inline-block;
+  font-size: 10px;
+  padding: 2px 7px;
+  border-radius: 99px;
+  font-weight: 700;
+  background: rgba(230, 198, 128, 0.16);
+  color: #f3d287;
+}
+.v65-top-btn {
+  margin-left: 6px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  border: 1px solid rgba(167, 139, 250, 0.55);
+  background: linear-gradient(180deg, rgba(67, 56, 122, 0.92), rgba(40, 31, 78, 0.92));
+  color: #f5f3ff;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}

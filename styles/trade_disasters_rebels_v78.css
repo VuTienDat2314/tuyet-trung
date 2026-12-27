@@ -1,0 +1,49 @@
+/* Phase 78 (v78.0) — 3D Trade Routes, Seasonal Disasters & Jianghu Rebellions */
+#tw3kV78WorldEventsModal.hidden { display: none !important; }
+.tw3k-v78-backdrop {
+  position: fixed; inset: 0; z-index: 9740;
+  background: rgba(11, 9, 8, 0.86);
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+}
+.tw3k-v78-panel {
+  width: min(1180px, 96vw); max-height: 90vh; overflow-y: auto;
+  background: linear-gradient(160deg, #1b1613 0%, #110e0c 100%);
+  border: 1.5px solid #c69a53; border-radius: 10px;
+  padding: 20px 24px; color: #f2e8d5; box-shadow: 0 20px 55px rgba(0,0,0,0.78);
+}
+.tw3k-v78-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 1px solid rgba(198,154,83,0.35); padding-bottom: 12px; margin-bottom: 16px;
+}
+.tw3k-v78-header h2 { margin: 0; font-size: 1.18rem; color: #f0cc84; }
+.tw3k-v78-header p { margin: 4px 0 0; font-size: 0.85rem; color: #c7b89c; }
+.tw3k-v78-close {
+  background: #4e1c1c; color: #f8e9d6; border: 1px solid #b5544b;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600;
+}
+.tw3k-v78-section {
+  background: rgba(28, 23, 19, 0.9); border: 1px solid rgba(198,154,83,0.28);
+  border-radius: 8px; padding: 14px; margin-bottom: 14px;
+}
+.tw3k-v78-section h3 { margin: 0 0 10px; font-size: 0.92rem; color: #e8c37a; }
+.tw3k-v78-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.tw3k-v78-list { display: flex; flex-direction: column; gap: 8px; }
+.tw3k-v78-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 8px 12px; border-radius: 6px; background: rgba(255,255,255,0.04);
+  border-left: 3px solid #59a869; font-size: 0.84rem;
+}
+.tw3k-v78-row.status-raided { border-left-color: #e69532; }
+.tw3k-v78-row.status-severed { border-left-color: #d6493b; }
+.tw3k-v78-row-btns { display: flex; align-items: center; gap: 8px; }
+.tw3k-v78-badge {
+  font-size: 0.72rem; font-weight: 700; padding: 3px 7px; border-radius: 4px;
+  background: rgba(198,154,83,0.18); color: #f0cc84;
+}
+.tw3k-v78-btn {
+  background: #4a351c; color: #fff4df; border: 1px solid #c69a53;
+  border-radius: 5px; padding: 5px 10px; font-size: 0.78rem; cursor: pointer; font-weight: 600;
+}
+.tw3k-v78-btn.warn { background: #6b2b1a; border-color: #e0764a; }
+.tw3k-v78-btn.ok { background: #234d30; border-color: #5eb878; }
+.tw3k-v78-empty { font-size: 0.84rem; color: #b5a78e; font-style: italic; }

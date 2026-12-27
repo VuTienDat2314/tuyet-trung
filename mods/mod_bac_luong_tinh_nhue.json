@@ -1,0 +1,20 @@
+{
+  "id": "mod_bac_luong_tinh_nhue",
+  "name": "Bắc Lương Thiết Kỵ Tinh Nhuệ",
+  "version": "1.0.0",
+  "author": "Cộng Đồng Tuyết Trung",
+  "description": "Bổ sung danh tướng kỵ binh tinh nhuệ Từ Yển Binh (Bản Tinh Nhuệ) và ngân khố khởi đầu +500 vàng.",
+  "microAllowed": false,
+  "startingGoldDelta": 500,
+  "generals": [
+    {
+      "id": "mod_gen_tu_yen_binh_elite",
+      "name": "Từ Yển Binh (Hoàng Kim Giáp)",
+      "title": "Bắc Lương Kim Giáp Đô Thống",
+      "faction": "BL",
+      "cmd": 92,
+      "martial": 94,
+      "realm": "Chỉ Huyền Đỉnh Phong"
+    }
+  ]
+}

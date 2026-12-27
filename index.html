@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tuyết Trung Hãn Đao Hành — Đại Chiến Lược</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="./styles/main.css" />
+  <link rel="stylesheet" href="./styles/ancillaries_v49.css" />
+  <link rel="stylesheet" href="./styles/progression_v51.css" />
+  <link rel="stylesheet" href="./styles/retinue_v52.css" />
+  <link rel="stylesheet" href="./styles/civic_v53.css" />
+  <link rel="stylesheet" href="./styles/tw3k_remake_p1_v54.css" />
+  <link rel="stylesheet" href="./styles/tw3k_chambers_v55.css" />
+  <link rel="stylesheet" href="./styles/artpack_v57.css" />
+  <link rel="stylesheet" href="./styles/tw3k_hud_v58.css" />
+  <link rel="stylesheet" href="./styles/map3d_v59.css" />
+  <link rel="stylesheet" href="./styles/tw3k_chambers_v60.css" />
+  <link rel="stylesheet" href="./styles/tw3k_diplo_civic_v61.css" />
+  <link rel="stylesheet" href="./styles/battle_3d_v62.css" />
+  <link rel="stylesheet" href="./styles/media_desktop_v63.css" />
+  <link rel="stylesheet" href="./styles/strategy_v64.css" />
+  <link rel="stylesheet" href="./styles/spy_family_v65.css" />
+  <link rel="stylesheet" href="./styles/diplomacy_emperor_v66.css" />
+  <link rel="stylesheet" href="./styles/living_map3d_v68.css" />
+  <link rel="stylesheet" href="./styles/battle3d_overhaul_v69.css" />
+  <link rel="stylesheet" href="./styles/dynamic_audio_v70.css" />
+  <link rel="stylesheet" href="./styles/ai_narrative_advisor_v71.css" />
+  <link rel="stylesheet" href="./styles/desktop_finale_v72.css" />
+  <link rel="stylesheet" href="./styles/faction_mechanics_v73.css" />
+  <link rel="stylesheet" href="./styles/commandery_economy_v74.css" />
+  <link rel="stylesheet" href="./styles/court_oathsworn_v75.css" />
+  <link rel="stylesheet" href="./styles/weather_reinforcements_v76.css" />
+  <link rel="stylesheet" href="./styles/sprites_portraits_vfx_v77.css" />
+  <link rel="stylesheet" href="./styles/trade_disasters_rebels_v78.css" />
+  <link rel="stylesheet" href="./styles/chronicle_modloader_v79.css" />
+  <link rel="stylesheet" href="./styles/commercial_release_v80.css" />
+  <link rel="stylesheet" href="./styles/tw3k_menus_state_v106.css" />
+  <link rel="stylesheet" href="./styles/tw3k_clean_hud_v107.css" />
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Phase 48: Ink-Mist Transition Curtain (Campaign <-> Tactical Battle) -->
+  <div id="tw3kInkTransition" aria-hidden="true">
+    <div id="tw3kInkEmblem" class="tw3k-ink-emblem">雪</div>
+    <div id="tw3kInkSubtitle" class="tw3k-ink-subtitle">Tuyết Trung Hãn Đao Hành</div>
+  </div>
+
+  <!-- Top Header Bar (Phase 41: TW:3K Obsidian Lacquer & Wu Xing Crest) -->
+  <header class="tw3k-lacquer-header text-[#f3ede0] px-4 py-2.5">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-3">
+        <div class="tw3k-seal-crest w-9 h-9 rounded flex items-center justify-center font-serif-vn font-bold text-base text-amber-100 shrink-0" title="Ấn Triện Bắc Lương — Tuyết Trung Hãn Đao Hành">
+          雪
+        </div>
+        <div>
+          <h1 class="font-serif-vn text-base sm:text-lg font-bold tracking-wide leading-tight flex items-center flex-wrap gap-1">
+            <span>Tuyết Trung Hãn Đao Hành</span>
+            <span class="text-amber-400 font-normal text-xs sm:text-sm ml-1">Đại Chiến Lược &amp; Sa Bàn v46</span>
+            <span class="tw3k-wuxing-dots" title="Ngũ Hành TW:3K: Hỏa · Mộc · Thủy · Thổ · Kim">
+              <span style="background:#ef4444;"></span>
+              <span style="background:#22c55e;"></span>
+              <span style="background:#3b82f6;"></span>
+              <span style="background:#eab308;"></span>
+              <span style="background:#a855f7;"></span>
+            </span>
+          </h1>
+          <p class="text-[11px] text-stone-300/80 hidden sm:block">Thủy Mặc Sơn Mài &bull; Ngũ Hành Tương Khắc &bull; Xuân Thu Cửu Quốc &amp; Bắc Lương</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <button id="tw3kThemeToggleBtn" type="button" class="px-2.5 py-1.5 rounded border border-amber-500/50 bg-stone-900/90 hover:bg-stone-800 text-amber-200 font-semibold transition" title="Chuyển giao diện Giấy Tuyên cổ / Sơn Mài Tối">
+          🏮 Sơn Mài Tối
+        </button>
+        <div class="flex items-center rounded overflow-hidden border border-amber-600/70 bg-stone-900">
+          <button id="modeCampaignBtn" type="button" class="px-3 py-1.5 font-semibold bg-[#9b1c1c] text-amber-100 transition">Bản Đồ Chiến Dịch</button>
+          <button id="modeSandboxBtn" type="button" class="px-3 py-1.5 font-semibold bg-stone-800 text-stone-300 hover:text-white transition">Sa Bàn Độc Lập</button>
+        </div>
+
+        <div id="sandboxControlsWrap" class="hidden flex flex-wrap items-center gap-2">
+        <select id="scenarioSelect" aria-label="Chọn kịch bản chiến trận" class="bg-stone-800 text-stone-100 border border-stone-600 rounded px-2.5 py-1.5 focus:outline-none focus:border-amber-500">
+          <option value="culocdo">Kịch bản 1: Cự Lộc Độ (Cân bằng)</option>
+          <option value="tuyetnguyen">Kịch bản 2: Tuyết Nguyên Phục Kích (Địch đông)</option>
+          <option value="longtuong">Kịch bản 3: Đối Đầu Thác Bạt Bồ Tát</option>
+          <option value="lyduong">Kịch bản 4 (DLC): Thái An Thành — Cố Kiếm Đường &amp; Hàn Điêu Tự</option>
+          <option value="tayso">Kịch bản 5 (DLC): Tây Sở Phục Quốc — Tào Trường Khanh &amp; Khương Nê</option>
+          <option value="congthanh">Kịch bản 6 (Công Thành): Công Phá Thủ Đô — Tường Thành &amp; Cửa Ải</option>
+        </select>
+
+        <button id="weatherToggleBtn" type="button" class="px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-100 transition">
+          Thời tiết: Đại Tuyết
+        </button>
+
+        <div class="flex items-center gap-1 bg-stone-800 border border-stone-600 rounded px-2 py-1">
+          <span class="text-stone-400">Seed:</span>
+          <input id="seedInput" type="number" value="2026" min="1" max="99999" class="w-14 bg-transparent text-amber-300 font-mono text-xs focus:outline-none" />
+        </div>
+
+        </div>
+        <button id="openQaBtn" type="button" class="px-2.5 py-1.5 rounded bg-emerald-800 hover:bg-emerald-700 border border-emerald-500/70 text-emerald-100 font-semibold transition" title="Mở bảng Kiểm thử QA &amp; Cân bằng Meta 100 trận">
+          QA &amp; Meta
+        </button>
+        <button id="bgmBtn" type="button" class="px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 border border-amber-600/60 text-amber-200 transition" title="Bật/Tắt nhạc nền cổ phong ngũ cung">
+          Nhạc: Tắt
+        </button>
+        <button id="muteBtn" type="button" class="px-2.5 py-1.5 rounded bg-stone-800 hover:bg-stone-700 border border-stone-600 text-stone-200 transition" title="Bật/Tắt âm thanh">
+          Âm: Bật
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- CAMPAIGN VIEW (GIAI ĐOẠN 3) -->
+  <section id="campaignView" class="flex-1 max-w-[1440px] w-full mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+    <!-- Left / Center: Strategic Map & Resource Strip (8 cols) -->
+    <div class="lg:col-span-8 flex flex-col gap-3 min-w-0">
+      <!-- Resource & Season Strip (Phase 43: TW:3K Lacquer Telemetry Bar) -->
+      <div class="paper-panel tw3k-telemetry-bar rounded-lg p-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex items-center gap-1.5">
+            <span id="campPlayerFactionBadge" class="px-2.5 py-0.5 rounded-full font-bold bg-red-100 text-[#9b1c1c] border border-red-300">Bắc Lương</span>
+          <span id="campSeasonBadge" class="px-2.5 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">Mùa Xuân</span>
+            <span id="campEraBadge" class="px-2 py-0.5 rounded bg-stone-800 text-amber-200 font-bold text-[10px] tracking-wide">Tân Lịch</span>
+            <button id="campBattleModeBadge" type="button" title="Nhấp để chuyển đổi nhanh giữa Giang Hồ Thần Tiên (Romance) và Thiết Kỵ Sa Trường (Records)" class="px-2 py-0.5 rounded bg-purple-900 hover:bg-purple-800 text-amber-100 text-[10px] font-bold transition">Giang Hồ (Romance)</button>
+            <span id="campTurnText" class="font-semibold text-stone-700">Năm 1 &bull; Lượt 1</span>
+            <span id="campCoalitionBadge" class="hidden px-2 py-0.5 rounded bg-rose-100 text-rose-900 border border-rose-300 font-bold text-[10px]">Hợp Tung</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="text-stone-500">Bạc:</span>
+            <strong id="campGold" class="font-mono text-amber-800">1150</strong>
+            <span id="campGoldNet" class="text-[11px] font-mono text-emerald-700">(+0)</span>
+            <select id="campTaxSelect" aria-label="Thuế suất 5 bậc" title="Thuế suất 5 bậc: cân bằng thu Bạc, Quân Lương và Dân Tâm toàn quốc" class="ml-1 bg-[#faf6ed] border border-[#c9bca2] rounded px-1.5 py-0.5 text-[10px] font-bold text-stone-800">
+              <option value="0">Thuế: Miễn (0%)</option>
+              <option value="1">Thuế: Nhẹ (75%)</option>
+              <option value="2" selected>Thuế: Chuẩn (100%)</option>
+              <option value="3">Thuế: Nặng (130%)</option>
+              <option value="4">Thuế: Sưu Cao (165%)</option>
+            </select>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="text-stone-500">Quân Lương:</span>
+            <strong id="campFood" class="font-mono text-stone-900">1350</strong>
+            <span id="campFoodNet" class="text-[11px] font-mono text-emerald-700">(+0)</span>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="text-stone-500">Thành:</span>
+            <strong id="campCitiesCount" class="font-mono text-[#9b1c1c]">4/9</strong>
+          </div>
+          <div class="flex items-center gap-1">
+            <span class="text-stone-500">Triều Đình:</span>
+            <strong id="campCourtTrust" class="font-mono text-amber-800">60</strong>
+          </div>
+          <div class="flex items-center gap-1" title="Thiên Tử Uy Nghi (0-100): >=75 Thiên Tử Sủng Ái (+10% Thuế), <30 Nghịch Tặc (-12% Thuế, +6% Tham Nhũng)">
+            <span class="text-stone-500">Uy Nghi:</span>
+            <strong id="campImperialFavor" class="font-mono text-amber-900">65 (Chính Thống)</strong>
+          </div>
+          <div class="flex items-center gap-1" title="Tham nhũng tăng theo số thành trì; giảm bằng Thừa Tướng, Thái Thú và Quốc Sách">
+            <span class="text-stone-500">Tham Nhũng:</span>
+            <strong id="campCorruptionVal" class="font-mono text-emerald-700">0%</strong>
+          </div>
+          <div class="flex items-center gap-1" title="Uy Danh tích lũy từ thành trì, nhân khẩu, công trình và Quốc Sách — đạt 300 có thể Xưng Đế">
+            <span class="text-stone-500">Uy Danh:</span>
+            <strong id="campPrestigeVal" class="font-mono text-purple-900">0 (Phiên Vương)</strong>
+          </div>
+          <div class="flex items-center gap-1" title="Khí Vận Trung Nguyên (0-100): >=60 Hưng Thịnh (+8% Thuế), >=85 Chân Long Quy Vị (+15% Thuế, +10% Lương)">
+            <span class="text-stone-500">Long Khí:</span>
+            <strong id="campDragonQi" class="font-mono text-amber-900">46 (Tiềm Ẩn)</strong>
+          </div>
+          <button id="proclaimEmperorBtn" type="button" class="hidden px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-bold shadow animate-pulse">
+            ★ Xưng Đế (Tam Phân)
+          </button>
+          <span id="emperorSeatsBadge" class="hidden px-2 py-0.5 rounded bg-amber-100 border border-amber-400 text-amber-950 text-[10px] font-bold"></span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-1.5">
+          <button id="openReformModalBtn" type="button" class="px-2.5 py-1.5 rounded bg-emerald-800 hover:bg-emerald-900 text-emerald-50 font-semibold transition">
+            Quốc Sách <span id="reformPointBadge" class="ml-1 px-1.5 py-0.5 rounded-full bg-amber-300 text-stone-900 text-[10px] font-bold">1</span>
+          </button>
+          <button id="openCouncilModalBtn" type="button" class="px-2.5 py-1.5 rounded bg-indigo-800 hover:bg-indigo-900 text-indigo-50 font-semibold transition">
+            Hội Đồng <span id="councilBadge" class="hidden ml-1 px-1.5 py-0.5 rounded-full bg-amber-300 text-stone-900 text-[10px] font-bold">Xuân</span>
+          </button>
+          <button id="openCourtModalBtn" type="button" class="px-2.5 py-1.5 rounded bg-amber-700 hover:bg-amber-800 text-amber-50 font-semibold transition">
+            Giang Hồ &amp; Triều Chính
+          </button>
+          <button id="saveCampBtn" type="button" class="px-2 py-1.5 rounded bg-stone-700 hover:bg-stone-800 text-stone-100 font-semibold transition">
+            Lưu
+          </button>
+          <button id="loadCampBtn" type="button" class="px-2 py-1.5 rounded bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold transition">
+            Tải
+          </button>
+          <button id="endTurnBtn" type="button" class="px-3.5 py-1.5 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-amber-50 font-bold shadow-sm transition">
+            Kết Thúc Lượt &rarr;
+          </button>
+          <button id="newCampaignBtn" type="button" class="px-2.5 py-1.5 rounded bg-stone-200 hover:bg-stone-300 text-stone-800 font-semibold transition">
+            Chiến Dịch Mới
+          </button>
+        </div>
+      </div>
+
+      <!-- Seasonal Effect Alert Strip -->
+      <div id="campSeasonHint" class="paper-panel rounded-lg px-3 py-1.5 text-[11px] bg-amber-50/70 border-amber-300 text-stone-700 flex flex-wrap items-center justify-between gap-2">
+        <span id="campObjectiveText">Mục tiêu: Giữ vững Lăng Châu và đánh chiếm <strong>Bắc Mãng Vương Đình</strong> ở góc Đông Bắc.</span>
+        <span id="campSeasonRule" class="font-semibold text-amber-900">Mùa Xuân: Thời tiết quang đãng, hồi phục quân tốt.</span>
+      </div>
+
+      <!-- Phase 20: Asymmetric Faction Mechanic & Owned Strategic Resources Strip -->
+      <div id="campFactionMechanicBar" class="paper-panel rounded-lg px-3 py-2 text-[11px] bg-[#f7f1e3] border-[#cbbda3] flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+          <div class="flex items-center gap-1.5">
+            <span id="factionMeterTitle" class="font-bold text-[#9b1c1c]">Quân Uy Bắc Lương:</span>
+            <strong id="factionMeterVal" class="font-mono text-stone-900">60/100</strong>
+            <div class="w-24 h-2 bg-stone-300 rounded-full overflow-hidden border border-stone-400/60">
+              <div id="factionMeterFill" class="h-full bg-[#9b1c1c] transition-all duration-300" style="width:60%"></div>
+            </div>
+          </div>
+          <span id="factionMeterTier" class="px-2 py-0.5 rounded bg-amber-100 border border-amber-300 text-amber-950 font-semibold text-[10px]">Bình Hoành Tây Bắc</span>
+          <div class="flex items-center gap-1.5">
+            <button id="factionEdictBtn1" type="button" class="px-2 py-0.5 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] disabled:opacity-40 text-amber-50 text-[10px] font-bold transition"></button>
+            <button id="factionEdictBtn2" type="button" class="px-2 py-0.5 rounded bg-stone-700 hover:bg-stone-800 disabled:opacity-40 text-amber-50 text-[10px] font-bold transition"></button>
+          </div>
+        </div>
+        <div id="ownedResourcesStrip" class="flex flex-wrap items-center gap-1 text-[10px]"></div>
+      </div>
+
+      <!-- Strategic Map Canvas -->
+      <div class="paper-panel rounded-lg overflow-hidden relative flex flex-col">
+        <div id="campaignCanvasWrap" class="relative w-full h-[430px] sm:h-[500px] lg:h-[545px] bg-[#ebe2ce]">
+          <canvas id="campaignCanvas" class="w-full h-full"></canvas>
+          <canvas id="campaignCanvas3D"></canvas>
+
+          <!-- Phase 43: Top-Left Live Strategic Telemetry Pill -->
+          <div id="tw3kMapHudPill" class="pointer-events-none absolute top-2.5 left-2.5 tw3k-hud-glass rounded-lg px-3 py-1.5 text-[11px] text-amber-100 flex items-center gap-3 z-10">
+            <span title="Chiến Ý (0–10)">🔥 Chiến Ý: <strong id="hudMomentumVal" class="font-mono text-amber-300">3/10</strong></span>
+            <span class="text-amber-500/40">|</span>
+            <span title="Đồng Hồ Vận Mệnh Sinh Tử (0–100)">⏳ Vận Mệnh: <strong id="hudLuckVal" class="font-mono text-emerald-300">65</strong></span>
+            <span class="text-amber-500/40 hidden sm:inline">|</span>
+            <span class="hidden sm:inline" title="Quân đoàn phe bạn còn lượt hành quân">⚔ Chưa đi: <strong id="hudUnmovedVal" class="font-mono text-sky-300">1</strong></span>
+          </div>
+
+          <!-- Phase 43: Bottom-Left Faction Seal Console (TW:3K Gateway Orbs) -->
+          <div id="tw3kFactionConsole" class="absolute bottom-2.5 left-2.5 flex items-end gap-2 z-10">
+            <div id="tw3kFactionSealGlyph" class="tw3k-faction-medallion shrink-0" style="background:#9b1c1c;" title="Ấn Triện Thế Lực">涼</div>
+            <div class="tw3k-hud-glass rounded-full px-2 py-1 flex items-center gap-1.5">
+              <button id="hudQuickCourtBtn" type="button" class="tw3k-hud-orb" title="Mở Triều Chính, Võ Bình & Khuynh Hướng">🏛</button>
+              <button id="hudQuickReformBtn" type="button" class="tw3k-hud-orb" title="Mở Cây Quốc Sách">📜</button>
+              <button id="hudQuickCouncilBtn" type="button" class="tw3k-hud-orb" title="Mở Hội Đồng Triều Chính">⚖</button>
+              <button id="hudQuickQaBtn" type="button" class="tw3k-hud-orb" title="Mở Kiểm Thử QA & Benchmark">🧪</button>
+            </div>
+          </div>
+
+          <!-- Compact center-bottom hint (hidden on small screens so it never collides with corner hubs) -->
+          <div class="pointer-events-none hidden xl:block absolute bottom-3 left-1/2 -translate-x-1/2 bg-stone-950/75 border border-amber-500/30 text-amber-100/90 text-[11px] px-3 py-1 rounded-full backdrop-blur-sm z-10">
+            Chọn Thành / Quân Đoàn phe bạn &bull; Viền Xanh: Hành Quân &bull; Viền Đỏ: Khai Chiến
+          </div>
+
+          <!-- Phase 43: Bottom-Right Bronze End-Turn Seal & 4-Season Wheel -->
+          <div class="absolute bottom-2.5 right-2.5 flex items-center gap-2 z-10">
+            <div id="tw3kSeasonWheel" class="tw3k-hud-glass rounded-lg px-2.5 py-1.5 text-[11px] text-amber-100 text-right hidden sm:block">
+              <div id="hudSeasonWheelName" class="font-serif-vn font-bold text-amber-300 leading-tight">🌸 Mùa Xuân</div>
+              <div id="hudSeasonWheelHint" class="text-[10px] text-stone-300 leading-tight mt-0.5">Còn quân chưa đi</div>
+            </div>
+            <button id="tw3kBronzeEndTurnBtn" type="button" class="tw3k-bronze-endturn" title="Qua Lượt Chiến Dịch (Ấn Đồng TW:3K)">
+              <span id="hudBronzeSeasonIcon" class="text-base">🌸</span>
+              <span class="font-serif-vn font-bold text-[10px] tracking-wider uppercase mt-0.5">Qua Lượt</span>
+            </button>
+          </div>
+
+          <!-- Story Event Modal (Giai đoạn 4) -->
+          <div id="storyEventModal" class="hidden absolute inset-0 bg-stone-900/75 backdrop-blur-[2px] flex items-center justify-center p-4 z-30">
+            <div class="paper-panel rounded-xl max-w-lg w-full p-5 border-2 border-[#a16207] text-left">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800">Sự Kiện Tuyết Trung</div>
+                <span id="eventFactionBadge" class="text-[10px] font-bold px-2 py-0.5 rounded border bg-red-100 text-[#9b1c1c] border-red-300">Bắc Lương</span>
+              </div>
+              <h3 id="eventTitle" class="font-serif-vn text-lg font-bold text-stone-900 mb-2"></h3>
+              <p id="eventDesc" class="text-xs text-stone-700 leading-relaxed mb-4"></p>
+              <div id="eventChoices" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Post-Battle Prisoner Capture Modal (Giai đoạn 13) -->
+          <div id="prisonerModal" class="hidden absolute inset-0 bg-stone-900/80 backdrop-blur-[2px] flex items-center justify-center p-4 z-40">
+            <div class="paper-panel rounded-xl max-w-md w-full p-5 border-2 border-[#9b1c1c] text-left shadow-2xl">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-[#9b1c1c] mb-1">Bắt Sống Danh Tướng Địch</div>
+              <div id="prisonerBody" class="text-xs text-stone-700 mb-4"></div>
+              <div id="prisonerChoices" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Multi-Turn Siege Decision Modal (Giai đoạn 15) -->
+          <div id="siegeChoiceModal" class="hidden absolute inset-0 bg-stone-900/80 backdrop-blur-[2px] flex items-center justify-center p-4 z-40">
+            <div class="paper-panel rounded-xl max-w-md w-full p-5 border-2 border-[#b45309] text-left shadow-2xl">
+              <div class="text-[11px] font-bold uppercase tracking-wider text-amber-800 mb-1">Quyết Định Công Thành &amp; Viện Binh</div>
+              <div id="siegeChoiceBody" class="text-xs text-stone-700 mb-4"></div>
+              <div id="siegeChoiceBtns" class="space-y-2"></div>
+            </div>
+          </div>
+
+          <!-- Proactive AI Diplomatic Envoy Modal (Giai đoạn 16) -->
+          <div id="aiDiploModal" class="hidden absolute inset-0 bg-stone-900/80 backdrop-blur-[2px] flex items-center justify-center p-4 z-40">
+            <div class="paper-panel rounded-xl max-w-md w-full p-5 border-2 border-[#1e3a5f] text-left shadow-2xl">
+              <div id="aiDiploTag" class="text-[11px] font-bold uppercase tracking-wider text-[#1e3a5f] mb-1">Sứ Giả Ngoại Giao</div>
+              <div id="aiDiploBody" class="text-xs text-stone-700 mb-4"></div>
+              <div id="aiDiploBtns" class="flex flex-col sm:flex-row gap-2"></div>
+            </div>
+          </div>
+
+          <!-- Spring Faction Council Modal (Giai đoạn 21) -->
+          <div id="councilModal" class="hidden absolute inset-0 bg-stone-900/80 backdrop-blur-[2px] flex items-center justify-center p-3 z-40">
+            <div class="paper-panel rounded-xl max-w-2xl w-full max-h-[90%] flex flex-col border-2 border-indigo-800 overflow-hidden shadow-2xl">
+              <div class="bg-[#1e1b4b] text-amber-100 px-4 py-2.5 flex items-center justify-between">
+                <div>
+                  <h3 class="font-serif-vn text-sm font-bold">Hội Đồng Triều Chính Mùa Xuân (Ngũ Hành Đại Thần)</h3>
+                  <div id="councilSubtitle" class="text-[10px] text-indigo-200">Chọn 1 kiến nghị từ 5 tầng lớp để ban hành Chiếu Chỉ năm nay (+8 Hài Lòng cho tướng cùng hệ)</div>
+                </div>
+                <button id="closeCouncilModalBtn" type="button" class="text-indigo-200 hover:text-white text-lg leading-none px-1">&times;</button>
+              </div>
+              <div id="councilModalBody" class="p-4 overflow-y-auto space-y-3 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Cự Bắc Thành Endgame Crisis Modal (Giai đoạn 22) -->
+          <!-- Phase 27: Post-Battle Captive Modal -->
+          <div id="captiveModal" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-[2px] flex items-center justify-center p-3 z-50">
+            <div class="paper-panel rounded-xl max-w-lg w-full border-2 border-[#9b1c1c] overflow-hidden shadow-2xl">
+              <div class="bg-[#1c1917] text-amber-100 px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-serif-vn text-sm sm:text-base font-bold">⚔ HẬU CHIẾN — XỬ TRÍ TƯỚNG BỊ BẮT</h3>
+                  <p class="text-[10px] text-amber-200/80">Quyết định số phận tù binh: Chiêu hàng, Đòi tiền chuộc hay Xử trảm tước Thần Binh</p>
+                </div>
+              </div>
+              <div id="captiveModalBody" class="p-4 space-y-3 text-xs"></div>
+            </div>
+          </div>
+
+          <div id="juBeiModal" class="hidden absolute inset-0 bg-stone-950/85 backdrop-blur-[2px] flex items-center justify-center p-3 z-50">
+            <div class="paper-panel rounded-xl max-w-xl w-full border-2 border-[#9b1c1c] overflow-hidden shadow-2xl">
+              <div class="bg-[#7f1d1d] text-amber-100 px-4 py-2.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Đại Biến Hậu Kỳ &bull; Lương Mãng Đại Chiến</div>
+                  <h3 class="font-serif-vn text-sm font-bold">Huyết Chiến Cự Bắc Thành — Giang Hồ Đồng Thủ Biên Ải</h3>
+                </div>
+                <button id="closeJuBeiModalBtn" type="button" class="text-amber-200 hover:text-white text-lg leading-none px-1">&times;</button>
+              </div>
+              <div id="juBeiModalBody" class="p-4 space-y-3 text-xs"></div>
+            </div>
+          </div>
+
+          <!-- Giang Hồ, Triều Chính & Quan Hệ Võng Modal (Phase 46: 6-Tab Wu Xing Architecture) -->
+          <div id="courtModal" class="hidden absolute inset-0 bg-stone-900/75 backdrop-blur-[2px] flex items-center justify-center p-3 z-30">
+            <div class="paper-panel rounded-xl max-w-3xl w-full max-h-[92%] flex flex-col border-2 border-[#a16207] overflow-hidden">
+              <div class="bg-[#1c1917] text-amber-100 px-4 py-2.5 flex items-center justify-between">
+                <h3 class="font-serif-vn text-sm font-bold">Triều Chính &bull; Đế Nghiệp &bull; Võ Lâm &bull; Tây Vực &bull; Tứ Đại Khuynh Hướng</h3>
+                <button id="closeCourtModalBtn" type="button" class="text-stone-300 hover:text-white text-lg leading-none px-1">&times;</button>
+              </div>
+              <div id="courtTabBar" class="bg-[#e8dfcd] border-b border-[#cbbda3] px-3 py-1.5 flex flex-wrap gap-1.5 text-[11px] font-bold">
+                <button type="button" data-court-tab="court" class="court-tab-btn px-2.5 py-1 rounded bg-[#1c1917] text-amber-100 transition">🏛 Triều Chính</button>
+                <button type="button" data-court-tab="jianghu" class="court-tab-btn px-2.5 py-1 rounded bg-[#faf6ed] text-stone-700 hover:bg-[#f3ede0] border border-[#d6cbb8] transition">☯ Tam Giáo &amp; Võ Bình</button>
+                <button type="button" data-court-tab="frontier" class="court-tab-btn px-2.5 py-1 rounded bg-[#faf6ed] text-stone-700 hover:bg-[#f3ede0] border border-[#d6cbb8] transition">⚔ Du Hiệp &amp; Tây Vực</button>
+                <button type="button" data-court-tab="alignments" class="court-tab-btn px-2.5 py-1 rounded bg-[#faf6ed] text-stone-700 hover:bg-[#f3ede0] border border-[#d6cbb8] transition">⚖ Khuynh Hướng &amp; Kết Cục</button>
+                <button type="button" data-court-tab="generals" class="court-tab-btn px-2.5 py-1 rounded bg-[#faf6ed] text-stone-700 hover:bg-[#f3ede0] border border-[#d6cbb8] transition">🗡 Tướng &amp; Vũ Khố</button>
+                <button type="button" data-court-tab="family" class="court-tab-btn px-2.5 py-1 rounded bg-[#faf6ed] text-stone-700 hover:bg-[#f3ede0] border border-[#d6cbb8] transition">📜 Gia Phả &amp; Quan Hệ</button>
+              </div>
+              <div class="p-4 overflow-y-auto space-y-4 text-xs">
+                <div data-court-pane="court" class="space-y-4">
+                  <!-- Imperial Court Cabinet & Prestige (Giai đoạn 14 + Giai đoạn 33) -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Triều Đình Nội Trị &bull; Ngọc Tỷ Đại Tần &bull; Xưng Đế &amp; Chiếu Chỉ (v33)</h4>
+                    <div id="imperialCourtBody" class="space-y-2"></div>
+                  </div>
+                  <!-- Court & Espionage -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Triều Chính Ly Dương &amp; Điệp Báo Bắc Lương</h4>
+                    <div id="courtActionsBody" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                  </div>
+                </div>
+                <div data-court-pane="jianghu" class="hidden space-y-4">
+                  <!-- Three Teachings Jianghu Influence & Imperial Favor (Giai đoạn 22) -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Tam Giáo Giang Hồ (Long Hổ Sơn &bull; Võ Đang &bull; Thượng Âm &bull; Lạn Đà) &amp; Thiên Tử Uy Nghi</h4>
+                    <div id="tamGiaoBody" class="space-y-2"></div>
+                  </div>
+                  <!-- Martial Ranking Board / Võ Bình Bảng (Giai đoạn 23) -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Võ Bình Bảng (Săn Danh Tướng Nhận Buff Vĩnh Viễn &bull; Khiêu Chiến 100 Bạc)</h4>
+                    <div id="martialBoardBody" class="space-y-2"></div>
+                  </div>
+                </div>
+                <div data-court-pane="frontier" class="hidden space-y-4">
+                  <div id="frontierBody" class="space-y-3"></div>
+                </div>
+                <div data-court-pane="alignments" class="hidden space-y-4">
+                  <div id="alignmentsBody" class="space-y-3"></div>
+                </div>
+                <div data-court-pane="generals" class="hidden space-y-4">
+                  <!-- Giang Hồ Guests -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Quán Trọ Cầu Hiền (Bể Tướng Tự Do Xoay Vòng — 160 Bạc/Tướng)</h4>
+                    <div id="recruitPoolList" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-4"></div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Chiêu Mộ Khách Khanh Giang Hồ (Lục Địa Thần Tiên)</h4>
+                    <div id="giangHoList" class="grid grid-cols-1 sm:grid-cols-3 gap-2"></div>
+                  </div>
+                  <!-- Generals XP, Satisfaction & Ancillaries (Giai đoạn 8) -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Tướng Lĩnh (Cấp Bậc XP &amp; Hài Lòng) &amp; Kho Thần Binh – Danh Mã</h4>
+                    <div id="generalRosterBody" class="space-y-2 mb-2.5"></div>
+                    <div id="armoryShopBody" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                  </div>
+                </div>
+                <div data-court-pane="family" class="hidden space-y-4">
+                  <!-- Family Tree, Aging, Succession & Diplomatic Marriage (Giai đoạn 18) -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Gia Phả Vương Triều &bull; Tuổi Tác &bull; Kế Vị &amp; Hòa Thân Ngoại Giao</h4>
+                    <div id="familyTreeBody" class="space-y-2"></div>
+                  </div>
+                  <!-- Guanxi Bonds -->
+                  <div>
+                    <h4 class="font-serif-vn font-bold text-stone-800 mb-1.5 border-b border-[#d6cbb8] pb-1">Quan Hệ Võng (Hiệu Ứng Hợp Kích Trên Sa Bàn)</h4>
+                    <div id="guanxiList" class="space-y-1.5"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reform Tree Modal (Giai đoạn 9) -->
+          <div id="reformModal" class="hidden fixed inset-0 bg-stone-900/80 backdrop-blur-[2px] flex items-center justify-center p-3 z-40">
+            <div class="paper-panel rounded-xl max-w-4xl w-full max-h-[92vh] flex flex-col border-2 border-[#a16207] overflow-hidden shadow-2xl">
+              <div class="bg-[#1c1917] text-amber-100 px-4 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <h3 class="font-serif-vn text-sm sm:text-base font-bold">CÂY QUỐC SÁCH (REFORM TREE — 4 NHÁNH)</h3>
+                  <p class="text-[10px] text-amber-200/80">Mỗi Mùa Xuân nhận +1 Điểm Quốc Sách để ban hành cải cách toàn quốc</p>
+                </div>
+                <div class="flex items-center gap-2">
+                  <span id="reformModalPoints" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-stone-950 font-bold text-xs">Điểm: 1</span>
+                  <button id="closeReformModalBtn" type="button" class="text-stone-300 hover:text-white text-lg leading-none px-1">&times;</button>
+                </div>
+              </div>
+              <div class="overflow-y-auto">
+                <!-- Phase 46: Plum-Blossom Ink-Wash SVG Reform Tree (TW:3K Signature) -->
+                <div id="reformPlumTreeWrap" class="px-4 pt-3 pb-1 border-b border-[#d6cbb8]/70 bg-[#f6efe0]/70"></div>
+                <div id="reformTreeGrid" class="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Subtle Toast Notification -->
+          <div id="campToast" class="hidden pointer-events-none absolute top-3 right-3 bg-stone-900/90 text-amber-200 border border-amber-500/60 text-xs px-3 py-1.5 rounded-lg shadow-md z-40"></div>
+
+          <!-- Campaign End Modal -->
+          <div id="campEndModal" class="hidden absolute inset-0 bg-stone-900/75 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+            <div class="paper-panel rounded-xl max-w-md w-full p-5 text-center border-2 border-[#a16207]">
+              <div id="campEndTitle" class="font-serif-vn text-2xl font-bold mb-1 text-[#9b1c1c]">ĐẠI THẮNG CHIẾN DỊCH</div>
+              <p id="campEndDesc" class="text-xs text-stone-700 mb-4"></p>
+              <button id="campEndRestartBtn" type="button" class="px-4 py-2 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-white text-xs font-bold transition">
+                Chơi Chiến Dịch Mới
+              </button>
+            </div>
+          </div>
+
+          <!-- 4-Faction Starting Selection Modal -->
+          <div id="factionSelectModal" class="hidden fixed inset-0 bg-stone-950/85 backdrop-blur-[3px] flex items-center justify-center p-3 sm:p-4 z-40">
+            <div class="max-w-4xl w-full flex flex-col gap-1">
+              <div class="tw3k-scroll-roller mx-2"></div>
+              <div class="paper-panel tw3k-scroll-frame rounded-xl w-full max-h-[88vh] overflow-y-auto p-4 sm:p-5">
+                <div class="flex items-start justify-between gap-2 pb-3 mb-3 border-b border-[#cbbca2]">
+                  <div class="flex items-center gap-2.5">
+                    <span class="tw3k-faction-seal-badge text-[#9b1c1c] bg-[#9b1c1c]/10">雪</span>
+                    <div>
+                      <h2 class="font-serif-vn text-xl sm:text-2xl font-bold text-[#9b1c1c] tracking-wide">CHỌN NIÊN ĐẠI &amp; THẾ LỰC KHỞI ĐẦU</h2>
+                      <p class="text-xs text-stone-600 mt-0.5">Chọn mốc lịch sử (Start Date) — mỗi niên đại có bản đồ, thế lực, danh tướng và luật Hợp Tung riêng</p>
+                    </div>
+                  </div>
+                  <button id="closeFactionModalBtn" type="button" class="px-2.5 py-1 rounded bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-semibold transition shrink-0">
+                    Đóng
+                  </button>
+                </div>
+                <div id="eraSelectorBar" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-3"></div>
+                <div id="eraSummaryBox" class="bg-[#ebe3d2] border border-[#d6cbb8] rounded-lg px-3 py-2 mb-3 text-xs text-stone-700"></div>
+                <div id="modeSelectorBar" class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3"></div>
+                <div id="factionCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+              </div>
+              <div class="tw3k-scroll-roller mx-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Campaign Chronicle Log -->
+      <div class="paper-panel rounded-lg p-3 flex flex-col">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="font-serif-vn text-xs font-bold uppercase tracking-wider text-stone-700">Biên Niên Sử Chiến Dịch</h2>
+          <span class="text-[11px] text-stone-500">Mùa Đông: Tiêu hao lương x1.6 &amp; Sa Bàn có Đại Tuyết</span>
+        </div>
+        <div id="campLog" class="h-28 overflow-y-auto text-xs space-y-1 pr-1 text-stone-700"></div>
+      </div>
+    </div>
+
+    <!-- Right Panel: City & Army Command (4 cols) -->
+    <aside class="lg:col-span-4 flex flex-col gap-3 min-w-0">
+      <!-- City Inspector -->
+      <div class="paper-panel rounded-lg p-3 flex flex-col gap-2">
+        <div class="flex items-center justify-between border-b border-[#d6cbb8] pb-1.5">
+          <h2 id="campCityTitle" class="font-serif-vn text-sm font-bold text-stone-800">Thành Trì</h2>
+          <span id="campCityOwnerBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-100 text-[#9b1c1c]">Bắc Lương</span>
+        </div>
+        <div id="campCityBody" class="text-xs space-y-2"></div>
+      </div>
+
+      <!-- Army Command & Recruitment -->
+      <div class="paper-panel rounded-lg p-3 flex-1 flex flex-col gap-2">
+        <div class="flex items-center justify-between border-b border-[#d6cbb8] pb-1.5">
+          <h2 class="font-serif-vn text-sm font-bold text-stone-800">Quân Đoàn &amp; Tuyển Quân</h2>
+          <span id="campArmyCountTag" class="text-[10px] font-semibold text-stone-500">Quân đoàn: 2/3</span>
+        </div>
+        <div id="campArmyBody" class="text-xs space-y-2.5 overflow-y-auto max-h-[420px] pr-1"></div>
+      </div>
+    </aside>
+  </section>
+
+  <!-- BATTLE VIEW (SA BÀN MÔ PHỎNG) -->
+  <main id="battleView" class="hidden flex-1 max-w-[1440px] w-full mx-auto p-3 grid grid-cols-1 lg:grid-cols-12 gap-3">
+
+    <!-- Left / Center: Battlefield & Control Strip (8 cols on desktop) -->
+    <section class="lg:col-span-8 flex flex-col gap-3 min-w-0">
+
+      <!-- Active Campaign Battle Context Banner -->
+      <div id="campaignBattleBanner" class="hidden paper-panel rounded-lg px-3 py-2 bg-amber-50 border-amber-400 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div>
+          <span class="font-bold text-[#9b1c1c]">TRẬN ĐÁNH CHIẾN DỊCH:</span>
+          <span id="campaignBattleTitle" class="ml-1 font-semibold text-stone-800"></span>
+        </div>
+        <span class="text-[11px] text-amber-900">Thương vong và kết quả sẽ cập nhật thẳng về Bản Đồ Chiến Dịch</span>
+      </div>
+
+      <!-- Force Balance & Status Strip -->
+      <div class="paper-panel rounded-lg p-2.5 flex flex-col gap-2">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-medium">
+          <div class="flex items-center gap-2">
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#9b1c1c]"></span>
+            <span id="playerFactionHudName" class="font-bold text-[#9b1c1c]">BẮC LƯƠNG</span>
+            <span id="blTotalTroops" class="font-mono font-semibold text-stone-800">0</span>
+            <span class="text-stone-400">|</span>
+            <span class="text-stone-600">Sĩ khí: <strong id="blAvgMorale">100</strong></span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span id="phaseBadge" class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 border border-amber-300">
+              PHA DÀN QUÂN
+            </span>
+            <span id="battleTimer" class="font-mono text-stone-600">00:00</span>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <span class="text-stone-600">Sĩ khí: <strong id="bmAvgMorale">100</strong></span>
+            <span class="text-stone-400">|</span>
+            <span id="bmTotalTroops" class="font-mono font-semibold text-stone-800">0</span>
+            <span id="enemyFactionHudName" class="font-bold text-[#1e3a5f]">BẮC MÃNG</span>
+            <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#1e3a5f]"></span>
+          </div>
+        </div>
+
+        <!-- Balance Bar -->
+        <div class="w-full h-2.5 bg-stone-300 rounded-full overflow-hidden flex">
+          <div id="balanceBarBL" class="bg-[#9b1c1c] h-full transition-all duration-200" style="width: 50%"></div>
+          <div id="balanceBarBM" class="bg-[#1e3a5f] h-full transition-all duration-200" style="width: 50%"></div>
+        </div>
+      </div>
+
+      <!-- Canvas Container -->
+      <div class="paper-panel rounded-lg overflow-hidden relative flex flex-col">
+        <div id="canvasWrap" class="relative w-full h-[360px] sm:h-[440px] lg:h-[490px] bg-[#efe7d6]">
+          <canvas id="battleCanvas" class="w-full h-full"></canvas>
+
+          <!-- Phase Hint Overlay -->
+          <div id="deployHint" class="pointer-events-none absolute bottom-2 left-2 bg-stone-900/75 text-amber-100 text-[11px] px-2.5 py-1 rounded backdrop-blur-sm">
+            Kéo thả đạo quân Bắc Lương (đỏ) trong vùng dàn trận bên trái &bull; Nhấp vào đạo quân để gán Tướng &amp; Chỉ lệnh
+          </div>
+
+          <!-- Post-Battle Overlay Card -->
+          <div id="resultModal" class="hidden absolute inset-0 bg-stone-900/70 backdrop-blur-[2px] flex items-center justify-center p-4 z-20">
+            <div class="paper-panel rounded-xl max-w-lg w-full max-h-[92%] overflow-y-auto p-5 text-center border-2 border-[#a16207] relative">
+              <div id="resultSeal" class="absolute top-3 right-3 w-11 h-11 rounded border-2 border-[#9b1c1c] text-[#9b1c1c] font-serif-vn font-bold text-xs flex items-center justify-center rotate-12 opacity-80 select-none">大勝</div>
+              <div id="resultTitle" class="font-serif-vn text-2xl font-bold mb-1">ĐẠI THẮNG</div>
+              <p id="resultSubtitle" class="text-xs text-stone-600 mb-3"></p>
+
+              <div class="grid grid-cols-2 gap-2 text-left text-xs mb-4">
+                <div class="bg-[#f3ede0] p-2.5 rounded border border-[#d6cbb8]">
+                  <div id="playerFactionModalName" class="text-[#9b1c1c] font-bold mb-1">Bắc Lương</div>
+                  <div>Quân còn lại: <strong id="resBLRemain">0</strong></div>
+                  <div>Bọc hậu / Phục kích: <strong id="resBLFlanks">0</strong> / <strong id="resBLAmbushes">0</strong></div>
+                  <div>Đấu đơn / Tuyệt kỹ: <strong id="resBLDuels">0</strong> / <strong id="resBLSkills">0</strong></div>
+                </div>
+                <div class="bg-[#f3ede0] p-2.5 rounded border border-[#d6cbb8]">
+                  <div id="enemyFactionModalName" class="text-[#1e3a5f] font-bold mb-1">Bắc Mãng</div>
+                  <div>Quân còn lại: <strong id="resBMRemain">0</strong></div>
+                  <div>Bọc hậu / Phục kích: <strong id="resBMFlanks">0</strong> / <strong id="resBMAmbushes">0</strong></div>
+                  <div>Đấu đơn / Tuyệt kỹ: <strong id="resBMDuels">0</strong> / <strong id="resBMSkills">0</strong></div>
+                </div>
+              </div>
+
+              <div class="bg-[#f3ede0] border border-[#d6cbb8] rounded p-2 mb-3 text-left">
+                <div class="flex items-center justify-between text-[10px] font-bold text-stone-600 mb-1">
+                  <span>BIỂU ĐỒ TƯƠNG QUAN QUÂN SỐ &amp; SÁT THƯƠNG</span>
+                  <span id="resultChartLegend"><span class="text-[#9b1c1c]">■ Bắc Lương</span> &nbsp; <span class="text-[#1e3a5f]">■ Bắc Mãng</span></span>
+                </div>
+                <canvas id="resultChartCanvas" width="440" height="125" class="w-full h-[125px] rounded bg-[#faf6ed]"></canvas>
+              </div>
+              <div id="resultDiagnosis" class="text-xs text-left bg-amber-50 border border-amber-200 rounded p-2.5 text-stone-700 mb-3"></div>
+
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="modalReturnCampBtn" type="button" class="hidden px-4 py-2 rounded bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition">
+                  Trở Về Bản Đồ Chiến Dịch
+                </button>
+                <button id="modalResetBtn" type="button" class="px-4 py-2 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-white text-xs font-semibold transition">
+                  Chỉnh Trận Đánh Lại
+                </button>
+                <button id="modalCloseBtn" type="button" class="px-4 py-2 rounded bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-semibold transition">
+                  Xem Sa Bàn
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Action Controls -->
+        <div class="bg-[#e8decb] border-t border-[#d6cbb8] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="startPauseBtn" type="button" class="px-4 py-1.5 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-white text-xs font-bold shadow-sm transition">
+              Khai Chiến
+            </button>
+            <button id="resetBtn" type="button" class="px-3 py-1.5 rounded bg-stone-700 hover:bg-stone-800 text-stone-100 text-xs font-semibold transition">
+              Đặt Lại Trận
+            </button>
+            <div class="flex items-center rounded overflow-hidden border border-stone-400 text-xs">
+              <button data-speed="1" type="button" class="speed-btn px-2.5 py-1 bg-stone-800 text-amber-300 font-semibold">1x</button>
+              <button data-speed="2" type="button" class="speed-btn px-2.5 py-1 bg-stone-100 text-stone-700 hover:bg-stone-200">2x</button>
+              <button data-speed="4" type="button" class="speed-btn px-2.5 py-1 bg-stone-100 text-stone-700 hover:bg-stone-200">4x</button>
+            </div>
+            <button id="nightBattleToggleBtn" type="button" class="px-2.5 py-1 rounded bg-stone-800 hover:bg-indigo-950 border border-indigo-400/60 text-indigo-100 text-xs font-semibold transition" title="Dạ Chiến: chặn viện binh địch & gây -15 sĩ khí địch">
+              🌙 Dạ Chiến: Tắt
+            </button>
+            <select id="deployableSelect" aria-label="Bẫy tiền chiến" class="bg-white border border-[#b9ab92] rounded px-2 py-1 text-xs text-stone-800 font-semibold">
+              <option value="none">Bẫy: Không đặt</option>
+              <option value="caltrops">Bẫy: Chông Sắt (-35% Tốc Kỵ)</option>
+              <option value="stakes">Bẫy: Cọc Gỗ Cự Mã (Phản Xung Kích)</option>
+              <option value="oil_slick">Bẫy: Vũng Dầu Hỏa Công (Cháy Lan)</option>
+            </select>
+            <select id="windSelect" aria-label="Hướng gió tiền trận" class="bg-white border border-[#b9ab92] rounded px-2 py-1 text-xs text-stone-800 font-semibold" title="Hướng Gió Tiền Trận: ảnh hưởng cháy lan Hỏa Công & tầm bắn Cung Tiễn">
+              <option value="calm">Gió: Lặng Gió</option>
+              <option value="east">Gió: Tây → Đông (+Cung BL &amp; Cháy Đông)</option>
+              <option value="west">Gió: Đông → Tây (+Cung Địch &amp; Cháy Tây)</option>
+            </select>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <button id="batchSimBtn" type="button" class="px-3 py-1.5 rounded bg-amber-700 hover:bg-amber-800 text-amber-50 text-xs font-semibold transition" title="Chạy nhanh 20 trận không giao diện với trận hình hiện tại để đo tỷ lệ thắng">
+              Mô Phỏng Nhanh 20 Trận
+            </button>
+          </div>
+        </div>
+
+        <!-- Phase 45: TW:3K Horizontal Unit Card Tray -->
+        <div id="tw3kUnitCardTray" class="tw3k-unit-tray" aria-label="Khay Thẻ Binh Chủng Ngũ Hành"></div>
+      </div>
+
+      <!-- Batch Simulation Output Banner (hidden until used) -->
+      <div id="batchResultBox" class="hidden paper-panel rounded-lg p-3 text-xs bg-amber-50/80 border-amber-300 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <span class="font-bold text-amber-900">Kết quả Auto-Sim (20 trận khác seed):</span>
+          <span id="batchResultText" class="ml-1 text-stone-800"></span>
+        </div>
+        <button id="closeBatchBtn" type="button" class="text-stone-500 hover:text-stone-800 font-bold px-1">&times;</button>
+      </div>
+
+      <!-- Live Battle Chronicle Log -->
+      <div class="paper-panel rounded-lg p-3 flex flex-col">
+        <div class="flex items-center justify-between mb-1.5">
+          <h2 class="font-serif-vn text-xs font-bold uppercase tracking-wider text-stone-700">Chiến Báo Thời Gian Thực</h2>
+          <div class="flex flex-wrap items-center gap-2 text-[11px] text-stone-600"><span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#c9a86a] border border-[#8c6b32]"></span>Đồi Cao: +30% Tầm Cung, +15% Thế Cao</span><span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-[#4f6d52] border border-[#2d4430]"></span>Rừng Rậm: Ẩn Quân Phục Kích, Cản Kỵ</span></div>
+        </div>
+        <div id="battleLog" class="h-32 overflow-y-auto text-xs space-y-1 pr-1 font-normal text-stone-700"></div>
+      </div>
+    </section>
+
+    <!-- Right Panel: Formation, Selected Squad Inspector & Roster (4 cols on desktop) -->
+    <aside class="lg:col-span-4 flex flex-col gap-3 min-w-0">
+
+      <!-- Formation Doctrine Card -->
+      <div class="paper-panel rounded-lg p-3">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-serif-vn text-sm font-bold text-stone-800">Trận Pháp Tổng (Bắc Lương)</h2>
+          <span class="text-[11px] text-stone-500">Áp dụng trước giờ đánh</span>
+        </div>
+        <div id="formationButtons" class="grid grid-cols-2 gap-1.5 text-xs mb-2">
+          <button data-form="nhanhanh" type="button" class="form-btn p-2 rounded border text-left transition">
+            <div class="font-bold">Nhạn Hành Trận</div>
+            <div class="text-[10px] opacity-80">+15% Bọc hậu, +8% Tốc</div>
+          </button>
+          <button data-form="ngulan" type="button" class="form-btn p-2 rounded border text-left transition">
+            <div class="font-bold">Ngư Lân Trận</div>
+            <div class="text-[10px] opacity-80">+18% Xung kích, -8% Giáp</div>
+          </button>
+          <button data-form="phuongvien" type="button" class="form-btn p-2 rounded border text-left transition">
+            <div class="font-bold">Phương Viên Trận</div>
+            <div class="text-[10px] opacity-80">+18% Giáp &amp; Sĩ khí, -12% Tốc</div>
+          </button>
+          <button data-form="truongxa" type="button" class="form-btn p-2 rounded border text-left transition">
+            <div class="font-bold">Trường Xà Trận</div>
+            <div class="text-[10px] opacity-80">+16% Cơ động, -10% Giáp</div>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selected Squad Inspector -->
+      <div class="paper-panel rounded-lg p-3 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between border-b border-[#d6cbb8] pb-1.5">
+          <h2 class="font-serif-vn text-sm font-bold text-stone-800">Chi Tiết Đạo Quân &amp; Chỉ Lệnh</h2>
+          <span id="selectedFactionTag" class="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-200 text-stone-700">Chưa chọn</span>
+        </div>
+
+        <div id="inspectorBody" class="text-xs space-y-2.5">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Squads Quick List -->
+      <div class="paper-panel rounded-lg p-3 flex-1 flex flex-col min-h-[180px]">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-serif-vn text-sm font-bold text-stone-800">Danh Sách Đạo Quân</h2>
+          <div class="flex gap-1 text-[11px]">
+            <button id="tabBL" type="button" class="px-2 py-0.5 rounded bg-[#9b1c1c] text-white font-semibold">Bắc Lương</button>
+            <button id="tabBM" type="button" class="px-2 py-0.5 rounded bg-stone-200 text-stone-700 font-semibold">Bắc Mãng</button>
+          </div>
+        </div>
+        <div id="squadList" class="space-y-1.5 overflow-y-auto max-h-[250px] pr-1"></div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- QA & META BALANCE MODAL (GIAI ĐOẠN 6) -->
+  <div id="qaModal" class="hidden fixed inset-0 bg-stone-900/75 backdrop-blur-[2px] flex items-center justify-center p-3 z-50">
+    <div class="paper-panel rounded-xl max-w-3xl w-full max-h-[92vh] flex flex-col border-2 border-[#a16207] overflow-hidden">
+      <div class="bg-[#1c1917] text-amber-100 px-4 py-2.5 flex items-center justify-between">
+        <div>
+          <h3 class="font-serif-vn text-sm sm:text-base font-bold">Bảng Kiểm Thử QA &amp; Cân Bằng Meta (Auto-Sim 100 Trận)</h3>
+          <p class="text-[10px] text-stone-400">Chạy Headless Battle Engine deterministic để kiểm lỗi logic và đo tỷ lệ thắng 4 Trận Pháp</p>
+        </div>
+        <button id="closeQaModalBtn" type="button" class="text-stone-300 hover:text-white text-xl leading-none px-1">&times;</button>
+      </div>
+
+      <div class="p-4 overflow-y-auto space-y-4 text-xs">
+        <!-- Control Row -->
+        <div class="bg-[#f3ede0] p-3 rounded-lg border border-[#d6cbb8] flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="qaScenarioSelect" aria-label="Kịch bản kiểm thử Meta" class="bg-white border border-[#d6cbb8] rounded px-2.5 py-1.5 text-xs">
+              <option value="culocdo">Kịch bản 1: Cự Lộc Độ</option>
+              <option value="tuyetnguyen">Kịch bản 2: Tuyết Nguyên Phục Kích</option>
+              <option value="longtuong">Kịch bản 3: Đối Đầu Thác Bạt Bồ Tát</option>
+              <option value="lyduong">Kịch bản 4 (DLC): Ly Dương — Cố Kiếm Đường</option>
+              <option value="tayso">Kịch bản 5 (DLC): Tây Sở — Tào Trường Khanh</option>
+            </select>
+            <select id="qaWeatherSelect" aria-label="Thời tiết kiểm thử Meta" class="bg-white border border-[#d6cbb8] rounded px-2.5 py-1.5 text-xs">
+              <option value="snow">Đại Tuyết</option>
+              <option value="clear">Trời Quang</option>
+            </select>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button id="runQaTestsBtn" type="button" class="px-3 py-1.5 rounded bg-emerald-700 hover:bg-emerald-800 text-white font-semibold transition">
+              Chạy 10 Kiểm Thử QA
+            </button>
+            <button id="runMeta100Btn" type="button" class="px-3.5 py-1.5 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-white font-bold transition">
+              Chạy 100 Trận So Sánh 4 Trận Pháp
+            </button>
+          </div>
+        </div>
+
+        <!-- QA Suite Results -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h4 class="font-serif-vn font-bold text-stone-800">1. Kiểm Thử Tự Động Hệ Thống (Unit &amp; Engine QA)</h4>
+            <span id="qaScoreBadge" class="text-[11px] font-bold px-2 py-0.5 rounded bg-stone-200 text-stone-700">Chưa chạy</span>
+          </div>
+          <div id="qaTestsGrid" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
+            <p class="text-stone-500 col-span-full">Bấm "Chạy 10 Kiểm Thử QA" để xác minh tính ổn định của PRNG, Khắc chế, Đồi Cao, Phục Kích, Quân Sát, Tuyệt Kỹ và Quan Hệ Võng.</p>
+          </div>
+        </div>
+
+        <!-- 100-Battle Meta Comparison -->
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <h4 class="font-serif-vn font-bold text-stone-800">2. Bảng So Sánh Meta 4 Trận Pháp (25 trận/trận pháp = 100 trận)</h4>
+            <div class="flex items-center gap-1.5">
+              <button id="copyQaReportBtn" type="button" class="hidden px-2.5 py-1 rounded bg-stone-700 hover:bg-stone-800 text-stone-100 text-[11px] font-semibold transition">
+                Sao Chép Báo Cáo .md
+              </button>
+              <button id="downloadQaReportBtn" type="button" class="hidden px-2.5 py-1 rounded bg-amber-700 hover:bg-amber-800 text-amber-50 text-[11px] font-semibold transition">
+                Tải Báo Cáo .md
+              </button>
+            </div>
+          </div>
+          <div id="metaTableWrap" class="bg-[#f3ede0] rounded-lg border border-[#d6cbb8] p-3 text-xs text-stone-600">
+            Bấm "Chạy 100 Trận So Sánh 4 Trận Pháp" để đo tỷ lệ thắng, quân số còn lại, số lần bọc hậu/phục kích và nhận khuyến nghị cân bằng tự động.
+          </div>
+          <div id="qaCopyStatus" class="text-[11px] text-emerald-700 font-semibold mt-1 hidden"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+    <script defer src="./data/01_core_constants.js"></script>
+  <script defer src="./engine/01_audio_svg.js"></script>
+  <script defer src="./engine/02_battle_engine.js"></script>
+  <script defer src="./engine/03_tactical_app.js"></script>
+  <script defer src="./data/02_ancillaries_120_v49.js"></script>
+  <script defer src="./data/03_characters_beiliang_lyduong_v50.js"></script>
+  <script defer src="./data/04_characters_beimang_xuanthu_v50.js"></script>
+  <script defer src="./data/05_characters_jianghu_sects_v50.js"></script>
+  <script defer src="./data/06_skills_traits_titles_v51.js"></script>
+  <script defer src="./data/07_retinue_24units_v52.js"></script>
+  <script defer src="./data/08_buildings_assignments_reforms_v53.js"></script>
+  <script defer src="./engine/04_campaign_engine.js"></script>
+  <script defer src="./engine/05_ancillary_forge_v49.js"></script>
+  <script defer src="./engine/06_roster_200_engine_v50.js"></script>
+  <script defer src="./engine/07_progression_guanxi_v51.js"></script>
+  <script defer src="./engine/08_retinue_18_engine_v52.js"></script>
+  <script defer src="./engine/09_civic_reforms_v53.js"></script>
+  <script defer src="./engine/10_portraits_camera_v54.js"></script>
+  <script defer src="./engine/12_artpack_2k_v57.js"></script>
+  <script defer src="./ui/01_armory_5slot_ui_v49.js"></script>
+  <script defer src="./ui/02_roster_200_ui_v50.js"></script>
+  <script defer src="./ui/03_progression_guanxi_ui_v51.js"></script>
+  <script defer src="./ui/04_retinue_18_ui_v52.js"></script>
+  <script defer src="./ui/05_civic_reforms_ui_v53.js"></script>
+  <script defer src="./ui/06_tw3k_hud_dock_v54.js"></script>
+  <script defer src="./ui/07_tw3k_five_chambers_v55.js"></script>
+  <script defer src="./engine/11_ultimate_persistence_telemetry_v56.js"></script>
+  <script defer src="./engine/13_tw3k_hud_v58.js"></script>
+  <script type="module">
+    import * as THREE from './vendor/three.module.min.js';
+    window.THREE = THREE;
+    window.dispatchEvent(new CustomEvent('tw3k:three-ready'));
+  </script>
+  <script defer src="./engine/14_campaign_map_3d_v59.js"></script>
+  <script defer src="./ui/08_tw3k_chambers_v60.js"></script>
+  <script defer src="./ui/09_tw3k_diplo_civic_v61.js"></script>
+  <script defer src="./engine/15_battle_3d_instanced_v62.js"></script>
+  <script defer src="./engine/16_multimedia_desktop_v63.js"></script>
+  <script defer src="./engine/17_faction_stances_supplies_v64.js"></script>
+  <script defer src="./engine/18_spy_family_v65.js"></script>
+  <script defer src="./engine/19_diplomacy_emperor_v66.js"></script>
+  <script defer src="./engine/20_artpack_expansion_v67.js"></script>
+  <script defer src="./engine/21_living_map3d_v68.js"></script>
+  <script defer src="./engine/22_battle3d_overhaul_v69.js"></script>
+  <script defer src="./engine/23_dynamic_audio_v70.js"></script>
+  <script defer src="./engine/24_ai_narrative_advisor_v71.js"></script>
+  <script defer src="./engine/25_desktop_finale_v72.js"></script>
+  <script defer src="./engine/26_faction_mechanics_v73.js"></script>
+  <script defer src="./engine/27_commandery_economy_v74.js"></script>
+  <script defer src="./engine/28_court_oathsworn_v75.js"></script>
+  <script defer src="./engine/29_weather_reinforcements_v76.js"></script>
+  <script defer src="./engine/30_sprites_portraits_vfx_v77.js"></script>
+  <script defer src="./engine/31_trade_disasters_rebels_v78.js"></script>
+  <script defer src="./engine/32_chronicle_modloader_v79.js"></script>
+  <script defer src="./engine/33_commercial_release_v80.js"></script>
+  <script defer src="./engine/34_master_lifecycle_bridge_v80.js"></script>
+  <script defer src="./engine/35_portraits_201_complete_v81.js"></script>
+  <script defer src="./engine/36_assets_complete_v82.js"></script>
+  <script defer src="./engine/37_webgl3d_live_vfx_v83.js"></script>
+  <script defer src="./engine/38_audio_voices_bgm_v84.js"></script>
+  <script defer src="./engine/39_unified_save_finale_v85.js"></script>
+  <script defer src="./engine/40_heroic_portraits_units_v86.js"></script>
+  <script defer src="./engine/41_unique_fullbody_exceptional_icons_v87.js"></script>
+  <script defer src="./engine/42_exceptional_complete_v88.js"></script>
+  <script defer src="./engine/43_refined_icons_complete_v89.js"></script>
+  <script defer src="./engine/44_common_icons_complete_v90.js"></script>
+  <script defer src="./engine/45_audio_voices_bgm_v91.js"></script>
+  <script defer src="./engine/46_heroic_fullbody_v92.js"></script>
+  <script defer src="./engine/47_heroic_fullbody_complete_v93.js"></script>
+  <script defer src="./engine/48_audio_voices_mixer_v94.js"></script>
+  <script defer src="./engine/49_named_busts_24_v95.js"></script>
+  <script defer src="./engine/50_all_201_portraits_complete_v96.js"></script>
+  <script defer src="./engine/51_events_dilemmas_battlefields_v98.js"></script>
+  <script defer src="./engine/52_formations_standing_orders_v99.js"></script>
+  <script defer src="./engine/53_cinematic_duel_oathsworn_v100.js"></script>
+  <script defer src="./engine/54_diplomacy_make_this_work_v101.js"></script>
+  <script defer src="./engine/55_audio_expansion_5ch_v102.js"></script>
+  <script defer src="./engine/56_custom_battle_encyclopedia_v103.js"></script>
+  <script defer src="./engine/57_tutorial_ux_hotkeys_v104.js"></script>
+  <script defer src="./engine/58_gold_master_cert_v105.js"></script>
+  <script defer src="./engine/59_ui_state_menus_v106.js"></script>
+  <script defer src="./engine/60_clean_hud_vn_v107.js"></script>
+  <script defer src="./tests/01_qa_suite.js"></script>
+  <div id="tw3kV59LabelsLayer"></div>
+  <div id="tw3kHudV58Host"></div>
+  <div id="tw3kV61SettlementBar" class="hidden"></div>
+  <div id="tw3kBattle3DOverlayV62" class="hidden"></div>
+  <div id="tw3kV63IntroOverlay" class="hidden"></div>
+  <div id="tw3kGrandChamberV55" class="hidden"></div>
+  <div id="tw3kV64FactionSelect" class="hidden"></div>
+  <div id="tw3kV64StanceSupplyBar" class="hidden"></div>
+  <div id="tw3kV65SpyFamilyModal" class="hidden"></div>
+  <div id="tw3kV66DiploEmperorModal" class="hidden"></div>
+  <div id="tw3kV68MapLayersBar" class="hidden"></div>
+  <div id="tw3kV69BattleControls" class="hidden"></div>
+  <div id="tw3kV70AudioDock" class="hidden"></div>
+  <div id="tw3kV70VoiceSubtitle" class="hidden"></div>
+  <div id="tw3kV71EventModal" class="hidden"></div>
+  <div id="tw3kV71AdvisorPanel" class="hidden"></div>
+  <div id="tw3kV72SettingsModal" class="hidden"></div>
+  <div id="tw3kV73FactionMechanicBar" class="hidden"></div>
+  <div id="tw3kV74CommanderyModal" class="hidden"></div>
+  <div id="tw3kV75CourtModal" class="hidden"></div>
+  <div id="tw3kV76TacticalModal" class="hidden"></div>
+  <div id="tw3kV77VisualShowcaseModal" class="hidden"></div>
+  <div id="tw3kV78WorldEventsModal" class="hidden"></div>
+  <div id="tw3kV79ChronicleModModal" class="hidden"></div>
+  <div id="tw3kV80ReleaseAuditModal" class="hidden"></div>
+  <div id="tw3kV99FormationsModal" class="hidden"></div>
+  <div id="tw3kV100CinematicDuelOverlay" class="hidden"></div>
+  <div id="tw3kV101MakeThisWorkModal" class="hidden"></div>
+  <div id="tw3kV103CustomEncyclopediaModal" class="hidden"></div>
+  <div id="tw3kV104TutorialUxOverlay" class="hidden"></div>
+</body>
+</html>

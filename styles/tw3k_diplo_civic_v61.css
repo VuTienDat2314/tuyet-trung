@@ -1,0 +1,232 @@
+/* =========================================================================
+   PHASE 61 (v61.0): TWO-WARLORD DIPLOMACY HALL & 6-SLOT COMMANDERY BAR
+   ========================================================================= */
+
+.tw3k-v61-diplo-stage {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  background: url('../assets/ui/diplomacy_hall_bg_2k.webp') center/cover no-repeat;
+  display: grid;
+  grid-template-columns: 360px 1fr 360px;
+  padding-top: 56px;
+  overflow: hidden;
+}
+
+.tw3k-v61-warlord-side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding-bottom: 18px;
+  pointer-events: none;
+}
+
+.tw3k-v61-warlord-img {
+  height: 76vh;
+  max-height: 780px;
+  width: auto;
+  object-fit: contain;
+  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.78));
+}
+.tw3k-v61-warlord-img.mirrored {
+  transform: scaleX(-1);
+}
+
+.tw3k-v61-warlord-plate {
+  position: absolute;
+  bottom: 22px;
+  padding: 8px 18px;
+  background: rgba(16, 12, 9, 0.92);
+  border: 1px solid rgba(212, 172, 98, 0.65);
+  border-radius: 3px;
+  text-align: center;
+  min-width: 230px;
+  pointer-events: auto;
+}
+
+/* Center Xuan-Paper Negotiation Scroll */
+.tw3k-v61-scroll-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 24px;
+  z-index: 8;
+}
+
+.tw3k-v61-treaty-scroll {
+  width: 100%;
+  max-width: 660px;
+  background: linear-gradient(180deg, rgba(246, 238, 220, 0.96) 0%, rgba(235, 224, 198, 0.95) 100%);
+  border: 2px solid #9c7438;
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.72), inset 0 0 28px rgba(145, 108, 56, 0.22);
+  border-radius: 4px;
+  padding: 20px 26px;
+  color: #241911;
+}
+
+.tw3k-v61-rival-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+.tw3k-v61-rival-btn {
+  padding: 5px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  border: 1px solid #8a6a38;
+  background: rgba(34, 24, 16, 0.08);
+  color: #2d1f14;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tw3k-v61-rival-btn.active {
+  background: #7f1d1d;
+  color: #fff6dc;
+  border-color: #d9b061;
+}
+
+.tw3k-v61-deal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin: 12px 0 16px 0;
+}
+.tw3k-v61-deal-opt {
+  padding: 9px 12px;
+  border: 1px solid rgba(120, 88, 44, 0.45);
+  background: rgba(255, 252, 244, 0.72);
+  border-radius: 3px;
+  cursor: pointer;
+  text-align: left;
+  transition: all 0.15s ease;
+}
+.tw3k-v61-deal-opt.active,
+.tw3k-v61-deal-opt:hover {
+  border-color: #9b1c1c;
+  background: rgba(155, 28, 28, 0.12);
+}
+
+.tw3k-v61-balance-track {
+  height: 12px;
+  background: #362a20;
+  border-radius: 99px;
+  overflow: hidden;
+  border: 1px solid #9c7438;
+  margin: 8px 0 14px 0;
+}
+.tw3k-v61-balance-fill {
+  height: 100%;
+  transition: width 0.25s ease;
+}
+
+.tw3k-v61-wax-seal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 26px;
+  background: radial-gradient(circle at 35% 30%, #b91c1c 0%, #7f1d1d 65%, #450a0a 100%);
+  border: 2px solid #eab95c;
+  border-radius: 999px;
+  color: #fff6dc;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: 0.6px;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(127, 29, 29, 0.55);
+}
+.tw3k-v61-wax-seal-btn:hover {
+  transform: scale(1.04);
+  filter: brightness(1.1);
+}
+
+/* ---------------- 6-SLOT ARCHITECTURAL COMMANDERY BAR ---------------- */
+#tw3kV61SettlementBar {
+  position: fixed;
+  left: 50%;
+  bottom: 162px;
+  transform: translateX(-50%);
+  width: 980px;
+  max-width: 94vw;
+  z-index: 42;
+  padding: 14px 20px;
+  background: linear-gradient(180deg, rgba(20, 15, 11, 0.96) 0%, rgba(12, 9, 7, 0.98) 100%);
+  border: 1px solid rgba(212, 172, 98, 0.62);
+  border-radius: 4px;
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.78);
+  color: #f4e8d1;
+  font-family: 'Noto Serif', 'Georgia', serif;
+}
+#tw3kV61SettlementBar.hidden {
+  display: none !important;
+}
+
+.tw3k-v61-city-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(212, 172, 98, 0.28);
+}
+
+.tw3k-v61-slots-6 {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+
+.tw3k-v61-bld-slot {
+  display: flex;
+  flex-direction: column;
+  background: rgba(28, 22, 17, 0.9);
+  border: 1px solid rgba(196, 160, 96, 0.45);
+  border-radius: 3px;
+  overflow: hidden;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.tw3k-v61-bld-slot:hover {
+  transform: translateY(-4px);
+  border-color: #f4cf7a;
+}
+.tw3k-v61-bld-slot img {
+  width: 100%;
+  height: 92px;
+  object-fit: cover;
+  display: block;
+}
+.tw3k-v61-bld-meta {
+  padding: 6px 7px;
+  text-align: center;
+}
+.tw3k-v61-bld-name {
+  font-size: 11px;
+  font-weight: 700;
+  color: #f8e7c2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tw3k-v61-bld-tier {
+  font-size: 10px;
+  color: #cbb892;
+  margin: 2px 0 5px 0;
+}
+.tw3k-v61-bld-upbtn {
+  width: 100%;
+  padding: 3px 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: #fff6dc;
+  background: linear-gradient(180deg, #8a5618, #4d2d0b);
+  border: 1px solid #d4a84f;
+  border-radius: 2px;
+  cursor: pointer;
+}
+.tw3k-v61-bld-upbtn:hover {
+  filter: brightness(1.15);
+}

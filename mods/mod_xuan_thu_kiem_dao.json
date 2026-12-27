@@ -1,0 +1,20 @@
+{
+  "id": "mod_xuan_thu_kiem_dao",
+  "name": "Xuân Thu Kiếm Đạo Khai Thiên",
+  "version": "1.0.0",
+  "author": "Cộng Đồng Tuyết Trung",
+  "description": "Bổ sung truyền nhân Thanh Sam Kiếm Thần vào danh sách danh tướng giang hồ.",
+  "microAllowed": false,
+  "startingGoldDelta": 250,
+  "generals": [
+    {
+      "id": "mod_gen_kiem_than_truyen_nhan",
+      "name": "Thanh Sam Kiếm Khách",
+      "title": "Truyền Nhân Lý Thuần Cương",
+      "faction": "any",
+      "cmd": 86,
+      "martial": 96,
+      "realm": "Thiên Tượng Cảnh"
+    }
+  ]
+}

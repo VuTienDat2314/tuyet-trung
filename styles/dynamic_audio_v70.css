@@ -1,0 +1,86 @@
+/* TW3K Dynamic Audio & Hero Voice Subtitle v70.0 */
+#tw3kV70AudioDock {
+  position: fixed;
+  bottom: 12px;
+  right: 16px;
+  z-index: 9880;
+  pointer-events: auto;
+}
+#tw3kV70AudioDock.hidden, #tw3kV70VoiceSubtitle.hidden { display: none !important; }
+
+.tw3k-v70-dock {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 12px;
+  background: linear-gradient(180deg, rgba(22, 16, 12, 0.94), rgba(12, 9, 7, 0.96));
+  border: 1px solid rgba(214, 178, 106, 0.55);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 11.5px;
+  color: #f3e4c6;
+}
+
+.tw3k-v70-brand { color: #f6d37b; font-weight: 800; margin-right: 4px; }
+.tw3k-v70-ctx-group, .tw3k-v70-voice-group { display: flex; gap: 4px; align-items: center; }
+
+.tw3k-v70-btn, .tw3k-v70-vbtn {
+  background: rgba(44, 33, 25, 0.9);
+  color: #ebd9b4;
+  border: 1px solid rgba(214, 178, 106, 0.35);
+  border-radius: 5px;
+  padding: 3px 8px;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+}
+.tw3k-v70-btn.active {
+  background: linear-gradient(180deg, #8b1e1e, #5a1010);
+  border-color: #f6d37b;
+  color: #fff5da;
+}
+.tw3k-v70-vbtn {
+  background: rgba(58, 42, 22, 0.88);
+  border-color: rgba(246, 211, 123, 0.45);
+}
+
+#tw3kV70VoiceSubtitle {
+  position: fixed;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 9910;
+  max-width: 740px;
+  width: 90vw;
+}
+.tw3k-v70-sub-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 16px;
+  background: linear-gradient(90deg, rgba(20, 14, 10, 0.96), rgba(32, 22, 16, 0.94));
+  border: 1.5px solid #e6c27a;
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
+  color: #f8ecd2;
+}
+.tw3k-v70-sub-port {
+  width: 64px;
+  height: 64px;
+  border-radius: 6px;
+  border: 1.5px solid #f6d37b;
+  object-fit: cover;
+}
+.tw3k-v70-sub-head { font-weight: 800; color: #f6d37b; font-size: 13.5px; margin-bottom: 4px; }
+.tw3k-v70-sub-head span { font-weight: 400; color: #cbb68d; font-size: 12px; }
+.tw3k-v70-sub-line { font-size: 13px; line-height: 1.4; font-style: italic; color: #fff6e4; }
+.tw3k-v70-close {
+  margin-left: auto;
+  background: transparent;
+  border: none;
+  color: #d6b672;
+  font-size: 16px;
+  cursor: pointer;
+}

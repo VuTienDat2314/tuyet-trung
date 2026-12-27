@@ -1,0 +1,120 @@
+/* =========================================================================
+   PHASE 54: TW:3K GRAPHICS & UI REMAKE PART 1
+   100vw 2.5D Campaign Viewport, Obsidian Lacquer HUD & 3-General Bottom Dock
+   ========================================================================= */
+body.tw3k-theater-mode #campaignView {
+  max-width: 100vw !important;
+  padding: 6px !important;
+}
+body.tw3k-theater-mode #campaignCanvasWrap {
+  height: calc(100vh - 110px) !important;
+  min-height: 540px;
+}
+
+#campaignCanvasWrap.tw3k-tilt-25d {
+  perspective: 1200px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 42%, #e6dbc4 0%, #cfc1a3 72%, #241c16 100%);
+}
+#campaignCanvasWrap.tw3k-tilt-25d #campaignCanvas {
+  transform: rotateX(7deg) scale(1.03);
+  transform-origin: center 58%;
+  transition: transform 0.35s ease;
+}
+
+/* Floating Map Camera Controls (Top-Right) */
+#tw3kMapControlsV54 {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 18;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(24, 20, 17, 0.88);
+  border: 1px solid #b58d46;
+  border-radius: 6px;
+  padding: 4px 6px;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+  backdrop-filter: blur(4px);
+}
+.v54-cam-btn {
+  background: linear-gradient(180deg, #2d2520 0%, #1c1613 100%);
+  color: #f4e6c6;
+  border: 1px solid #7d6234;
+  border-radius: 4px;
+  padding: 2px 7px;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.v54-cam-btn:hover, .v54-cam-btn.active {
+  background: #8c1d18;
+  border-color: #e6c278;
+  color: #fff8e7;
+}
+
+/* TW:3K Bottom 3-General Retinue Dock */
+#tw3kBottomRetinueDock {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 8px;
+  z-index: 18;
+  background: linear-gradient(180deg, rgba(28, 22, 18, 0.93) 0%, rgba(16, 13, 11, 0.96) 100%);
+  border: 1.5px solid #b58d46;
+  border-radius: 8px;
+  padding: 6px 10px;
+  color: #f3e6cc;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(5px);
+}
+.v54-dock-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 4px;
+}
+@media (max-width: 780px) {
+  .v54-dock-grid { grid-template-columns: 1fr; }
+}
+.v54-dock-retinue {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(45, 36, 29, 0.72);
+  border: 1px solid rgba(181, 141, 70, 0.45);
+  border-radius: 6px;
+  padding: 4px 6px;
+}
+.v54-portrait-frame {
+  flex-shrink: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  border: 1.5px solid #c8a253;
+  background: #1b1612;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.v54-mini-units {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 3px;
+}
+.v54-mini-pip {
+  height: 15px;
+  border-radius: 3px;
+  border: 1px solid rgba(255,255,255,0.18);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-weight: 800;
+  color: #fff;
+}
+.v54-mini-pip.empty {
+  background: rgba(255,255,255,0.06);
+  border-style: dashed;
+  color: rgba(255,255,255,0.28);
+}

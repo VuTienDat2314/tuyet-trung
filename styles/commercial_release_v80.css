@@ -1,0 +1,36 @@
+/* Phase 80 (v80.0) — Commercial Release & 100-Turn Balance Audit Modal */
+#tw3kV80ReleaseAuditModal.hidden { display: none !important; }
+.tw3k-v80-backdrop {
+  position: fixed; inset: 0; z-index: 9780;
+  background: rgba(10, 8, 7, 0.88);
+  display: flex; align-items: center; justify-content: center; padding: 18px;
+}
+.tw3k-v80-panel {
+  width: min(1080px, 95vw); max-height: 88vh; overflow-y: auto;
+  background: linear-gradient(160deg, #1b1613 0%, #110e0c 100%);
+  border: 2px solid #d4a657; border-radius: 10px;
+  padding: 20px 24px; color: #f2e8d5; box-shadow: 0 22px 60px rgba(0,0,0,0.82);
+}
+.tw3k-v80-header {
+  display: flex; justify-content: space-between; align-items: flex-start;
+  border-bottom: 1px solid rgba(212,166,87,0.4); padding-bottom: 12px; margin-bottom: 16px;
+}
+.tw3k-v80-header h2 { margin: 0; font-size: 1.15rem; color: #f5d388; }
+.tw3k-v80-header p { margin: 4px 0 0; font-size: 0.85rem; color: #cfc0a4; }
+.tw3k-v80-close {
+  background: #4e1c1c; color: #f8e9d6; border: 1px solid #b5544b;
+  border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 600;
+}
+.tw3k-v80-table { width: 100%; border-collapse: collapse; margin-bottom: 14px; font-size: 0.86rem; }
+.tw3k-v80-table th, .tw3k-v80-table td {
+  padding: 9px 10px; border-bottom: 1px solid rgba(198,154,83,0.22); text-align: left;
+}
+.tw3k-v80-table th { color: #f0cc84; background: rgba(198,154,83,0.1); }
+.tw3k-v80-footer {
+  display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+  font-size: 0.82rem; color: #c7b89c;
+}
+.tw3k-v80-btn {
+  background: #234d30; color: #ecffef; border: 1px solid #5eb878;
+  border-radius: 6px; padding: 7px 14px; cursor: pointer; font-weight: 700;
+}

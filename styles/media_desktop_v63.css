@@ -1,0 +1,81 @@
+/* =========================================================================
+   PHASE 63 (v63.0 DESKTOP FINALE): CINEMATIC INTRO & AUDIO SUITE
+   ========================================================================= */
+
+#tw3kV63IntroOverlay {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 120;
+  background: #0c0a08;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: 'Noto Serif', 'Georgia', serif;
+  color: #f6e7c5;
+}
+#tw3kV63IntroOverlay.hidden {
+  display: none !important;
+}
+
+#tw3kV63IntroVideo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.84;
+}
+
+.tw3k-v63-intro-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse at center, rgba(0,0,0,0.12) 40%, rgba(10,8,6,0.88) 100%);
+  pointer-events: none;
+}
+
+.tw3k-v63-intro-content {
+  position: relative;
+  z-index: 5;
+  text-align: center;
+  max-width: 820px;
+  padding: 28px 36px;
+}
+
+.tw3k-v63-intro-title {
+  font-size: 46px;
+  font-weight: 800;
+  letter-spacing: 3px;
+  color: #f9e6ba;
+  text-shadow: 0 4px 20px rgba(0,0,0,0.95);
+  margin-bottom: 10px;
+}
+
+.tw3k-v63-intro-sub {
+  font-size: 17px;
+  line-height: 1.65;
+  color: #efe3c8;
+  background: rgba(14, 11, 8, 0.72);
+  border-top: 1px solid rgba(212, 172, 98, 0.5);
+  border-bottom: 1px solid rgba(212, 172, 98, 0.5);
+  padding: 14px 22px;
+  margin: 18px 0 26px 0;
+}
+
+.tw3k-v63-enter-btn {
+  padding: 12px 34px;
+  background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+  border: 2px solid #f0c975;
+  border-radius: 4px;
+  color: #fff8e7;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  cursor: pointer;
+  box-shadow: 0 8px 28px rgba(0,0,0,0.75);
+}
+.tw3k-v63-enter-btn:hover {
+  transform: scale(1.04);
+  filter: brightness(1.12);
+}

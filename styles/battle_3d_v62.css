@@ -1,0 +1,111 @@
+/* =========================================================================
+   PHASE 62 (v62.0): 3D INSTANCED-REGIMENT AUTO-BATTLER ARENA (ZERO MICRO)
+   ========================================================================= */
+
+#tw3kBattle3DOverlayV62 {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 95;
+  background: #14110e;
+  font-family: 'Noto Serif', 'Georgia', serif;
+  color: #f4e8d1;
+  overflow: hidden;
+}
+#tw3kBattle3DOverlayV62.hidden {
+  display: none !important;
+}
+
+#tw3kBattle3DCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.tw3k-v62-hud-top {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 10px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(180deg, rgba(14, 11, 9, 0.94) 0%, rgba(14, 11, 9, 0.70) 75%, transparent 100%);
+  z-index: 10;
+}
+
+.tw3k-v62-bop-wrap {
+  width: 520px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+}
+.tw3k-v62-bop-bar {
+  width: 100%;
+  height: 14px;
+  background: #1f2937;
+  border: 1px solid #d4a84f;
+  border-radius: 99px;
+  overflow: hidden;
+  display: flex;
+}
+.tw3k-v62-bop-player {
+  height: 100%;
+  background: linear-gradient(90deg, #991b1b, #ef4444);
+  transition: width 0.25s ease;
+}
+.tw3k-v62-bop-enemy {
+  height: 100%;
+  background: linear-gradient(90deg, #1e3a8a, #60a5fa);
+  flex: 1;
+}
+
+.tw3k-v62-hud-bottom {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  padding: 14px 24px 18px 24px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  background: linear-gradient(0deg, rgba(12, 9, 7, 0.95) 0%, rgba(12, 9, 7, 0.74) 72%, transparent 100%);
+  z-index: 10;
+}
+
+.tw3k-v62-formation-bar {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tw3k-v62-btn {
+  padding: 7px 13px;
+  background: rgba(24, 18, 14, 0.92);
+  border: 1px solid rgba(212, 172, 98, 0.52);
+  border-radius: 3px;
+  color: #f3e4c3;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.tw3k-v62-btn.active,
+.tw3k-v62-btn:hover {
+  background: linear-gradient(180deg, #7f1d1d, #450a0a);
+  border-color: #fde08d;
+  color: #fff;
+}
+.tw3k-v62-btn-start {
+  padding: 9px 24px;
+  background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+  border: 2px solid #f0c975;
+  border-radius: 4px;
+  color: #fff8e7;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+}

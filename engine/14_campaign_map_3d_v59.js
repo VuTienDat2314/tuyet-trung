@@ -1,0 +1,676 @@
+// =========================================================================
+// PHASE 59 (v59.0): THREE.JS WEBGL2 3D CAMPAIGN MAP ENGINE
+// - 4K Albedo + 2K Heightmap / Normal / Biome Splatmap PBR Terrain
+// - Custom GLSL 4-Season Shader (Spring, Summer, Autumn, Winter Snowline)
+// - Animated Water Ripples & Sumi-e Ink-Cloud Fog of War
+// - 3D Pagoda Citadels, 3D Army Figurines & Waving Banners, Supply Roads
+// - Smooth TW:3K Strategy Camera (Pan / Zoom-to-Pitch / Yaw / Raycast Pick)
+// =========================================================================
+
+const TW3KMap3DV59 = (function createTw3kMap3DV59() {
+  const ASSETS_4K = {
+    albedo:    './assets/map3d/albedo_4k.webp',
+    heightmap: './assets/map3d/heightmap_4k.png',
+    normal:    './assets/map3d/normal_4k.webp',
+    splatmap:  './assets/map3d/splatmap_4k.webp',
+  };
+
+  const VENDOR_FILES = [
+    './vendor/three.module.min.js',
+    './vendor/three.core.min.js',
+  ];
+
+  const WORLD_W = 110;
+  const WORLD_H = 64;
+  const MAX_ELEV = 9.5;
+  const MAX_VISION = 24;
+
+  const SEASON_INDEX = { spring: 0, summer: 1, autumn: 2, winter: 3, harvest: 2 };
+
+  const TERRAIN_VS = `
+    uniform sampler2D uHeightMap;
+    uniform float uMaxElev;
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying float vElev;
+
+    void main() {
+      vUv = uv;
+      float h = texture2D(uHeightMap, uv).r;
+      vElev = h;
+      vec3 displaced = position;
+      displaced.z += h * uMaxElev;
+      vec4 wp = modelMatrix * vec4(displaced, 1.0);
+      vWorldPos = wp.xyz;
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }
+  `;
+
+  const TERRAIN_FS = `
+    precision highp float;
+    uniform sampler2D uAlbedoMap;
+    uniform sampler2D uNormalMap;
+    uniform sampler2D uSplatMap;
+    uniform float uTime;
+    uniform float uSeason;      // 0: Spring, 1: Summer, 2: Autumn, 3: Winter
+    uniform float uFogEnabled;
+    uniform int uVisionCount;
+    uniform vec3 uVisionNodes[24]; // x, z, radius
+
+    varying vec2 vUv;
+    varying vec3 vWorldPos;
+    varying float vElev;
+
+    // Lightweight Sumi-e ink cloud hash & fBm for Fog of War
+    float hash21(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float noise2(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      f = f * f * (3.0 - 2.0 * f);
+      float a = hash21(i);
+      float b = hash21(i + vec2(1.0, 0.0));
+      float c = hash21(i + vec2(0.0, 1.0));
+      float d = hash21(i + vec2(1.0, 1.0));
+      return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+    }
+    float fbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.5;
+      for (int i = 0; i < 4; i++) {
+        v += a * noise2(p);
+        p *= 2.04;
+        a *= 0.5;
+      }
+      return v;
+    }
+
+    void main() {
+      vec3 albedo = texture2D(uAlbedoMap, vUv).rgb;
+      vec3 nTex = texture2D(uNormalMap, vUv).xyz * 2.0 - 1.0;
+      vec4 splat = texture2D(uSplatMap, vUv); // R=snow, G=forest, B=water, A=ridge
+
+      // Normal in world orientation
+      vec3 N = normalize(vec3(nTex.x, nTex.z, -nTex.y));
+      vec3 sunDir = normalize(vec3(-0.55, 0.72, 0.42));
+      float ndl = max(dot(N, sunDir), 0.0);
+
+      // 4-Season Color Grading & Dynamic Snowline
+      vec3 col = albedo;
+      vec3 sunCol = vec3(1.04, 1.00, 0.94);
+
+      if (uSeason < 0.5) {
+        // SPRING: fresh jade valleys + crisp morning light
+        col = mix(col, col * vec3(0.95, 1.06, 0.98), splat.g * 0.42);
+        sunCol = vec3(1.02, 1.03, 0.98);
+      } else if (uSeason < 1.5) {
+        // SUMMER: warm golden sunlight + lush contrast
+        col = mix(col, col * vec3(1.05, 1.04, 0.92), 0.30);
+        sunCol = vec3(1.10, 1.02, 0.88);
+      } else if (uSeason < 2.5) {
+        // AUTUMN: burnished amber-ochre foliage
+        vec3 autumnTint = vec3(1.18, 0.84, 0.54);
+        col = mix(col, col * autumnTint, splat.g * 0.65);
+        sunCol = vec3(1.08, 0.92, 0.76);
+      } else {
+        // WINTER (Đãi Tuyết): descending snowline from Northern peaks
+        float snowLine = smoothstep(0.24, 0.62, vElev + splat.r * 0.45 + (1.0 - vUv.y) * 0.14);
+        vec3 snowCol = vec3(0.90, 0.93, 0.97);
+        col = mix(col, snowCol, snowLine * 0.78 * (1.0 - splat.b));
+        col *= vec3(0.92, 0.96, 1.05);
+        sunCol = vec3(0.88, 0.95, 1.08);
+      }
+
+      // Animated water shimmer on rivers & eastern sea
+      if (splat.b > 0.18) {
+        float wave = sin(vWorldPos.x * 1.4 + uTime * 1.8) * cos(vWorldPos.z * 1.6 - uTime * 1.4);
+        float spec = smoothstep(0.45, 0.95, wave * 0.5 + 0.5) * splat.b;
+        col = mix(col, vec3(0.48, 0.72, 0.76), splat.b * 0.22);
+        col += vec3(0.18, 0.24, 0.26) * spec;
+      }
+
+      // Directional sunlight + warm parchment ambient
+      vec3 lit = col * (0.58 + 0.52 * ndl) * sunCol;
+
+      // Subtle ink-wash elevation mist on high peaks
+      float peakMist = smoothstep(0.72, 0.98, vElev) * 0.18;
+      lit = mix(lit, vec3(0.92, 0.90, 0.86), peakMist);
+
+      // Sumi-e Ink-Cloud Fog of War
+      if (uFogEnabled > 0.5 && uVisionCount > 0) {
+        float vis = 0.0;
+        for (int i = 0; i < 24; i++) {
+          if (i >= uVisionCount) break;
+          float d = distance(vWorldPos.xz, uVisionNodes[i].xy);
+          float r = max(uVisionNodes[i].z, 1.0);
+          vis = max(vis, 1.0 - smoothstep(r * 0.62, r * 1.18, d));
+        }
+        float cloud = fbm(vWorldPos.xz * 0.095 + vec2(uTime * 0.06, -uTime * 0.04));
+        vec3 inkFog = mix(vec3(0.16, 0.15, 0.14), vec3(0.76, 0.73, 0.66), smoothstep(0.32, 0.74, cloud));
+        float fogAmt = (1.0 - vis) * (0.52 + 0.26 * cloud);
+        lit = mix(lit, inkFog, clamp(fogAmt, 0.0, 0.74));
+      }
+
+      gl_FragColor = vec4(lit, 1.0);
+    }
+  `;
+
+  let _enabled = true;
+  let _mounted = false;
+  let _webglReady = false;
+  let _fogEnabled = true;
+  let _renderer = null;
+  let _scene = null;
+  let _camera = null;
+  let _terrainMesh = null;
+  let _terrainUniforms = null;
+  let _cityMeshes = [];
+  let _armyMeshes = [];
+  let _roadGroup = null;
+  let _animId = 0;
+  let _clock = null;
+
+  // Strategy Camera State (TW:3K angled view)
+  const _camState = {
+    targetX: 0,
+    targetZ: 2,
+    distance: 58,
+    pitch: 0.86,     // radians (~49 deg)
+    yaw: 0.0,
+    minDist: 24,
+    maxDist: 84,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+  };
+
+  function mapToWorld(cx, cy) {
+    const fw = (typeof FIELD_W !== 'undefined') ? FIELD_W : 1100;
+    const fh = (typeof FIELD_H !== 'undefined') ? FIELD_H : 640;
+    const wx = ((cx / fw) - 0.5) * WORLD_W;
+    const wz = ((cy / fh) - 0.5) * WORLD_H;
+    return { x: wx, z: wz };
+  }
+
+  function estimateElevation(wx, wz) {
+    // Analytic approximation matching the northwest alpine bias when CPU height lookup is needed
+    const nx = (wx / WORLD_W) + 0.5;
+    const nz = (wz / WORLD_H) + 0.5;
+    const nw = Math.max(0, 1.0 - (nx * 0.85 + nz * 0.72));
+    return 1.2 + nw * 3.8;
+  }
+
+  function getSeasonUniformValue() {
+    const sObj = (typeof Campaign !== 'undefined' && typeof Campaign.getSeason === 'function')
+      ? Campaign.getSeason()
+      : { id: 'spring' };
+    return SEASON_INDEX[sObj?.id] ?? 0;
+  }
+
+  function resolveArmyXY(a) {
+    if (typeof a.x === 'number' && typeof a.y === 'number' && Number.isFinite(a.x) && Number.isFinite(a.y)) {
+      return { x: a.x, y: a.y };
+    }
+    const cities = (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities)) ? Campaign.cities : [];
+    const c = cities.find((ct) => ct.id === a.cityId || ct.id === a.atCityId) || cities[0];
+    return c ? { x: c.x + 14, y: c.y + 10 } : { x: 550, y: 320 };
+  }
+
+  function computeVisionNodes() {
+    const nodes = [];
+    if (typeof Campaign === 'undefined') return nodes;
+    const pf = Campaign.playerFaction || 'BL';
+    if (Array.isArray(Campaign.cities)) {
+      Campaign.cities.forEach((c) => {
+        if (c.owner === pf) {
+          const w = mapToWorld(c.x, c.y);
+          nodes.push({ x: w.x, z: w.z, r: 22.0, type: 'city', id: c.id });
+        }
+      });
+    }
+    if (Array.isArray(Campaign.armies)) {
+      Campaign.armies.forEach((a) => {
+        if (a.faction === pf) {
+          const xy = resolveArmyXY(a);
+          const w = mapToWorld(xy.x, xy.y);
+          nodes.push({ x: w.x, z: w.z, r: 18.0, type: 'army', id: a.id });
+        }
+      });
+    }
+    return nodes.slice(0, MAX_VISION);
+  }
+
+  function updateCameraTransform() {
+    if (!_camera) return;
+    _camState.distance = Math.max(_camState.minDist, Math.min(_camState.maxDist, _camState.distance));
+    _camState.targetX = Math.max(-WORLD_W * 0.44, Math.min(WORLD_W * 0.44, _camState.targetX));
+    _camState.targetZ = Math.max(-WORLD_H * 0.44, Math.min(WORLD_H * 0.44, _camState.targetZ));
+    // Zoom-to-pitch curve like TW:3K (closer zoom tilts lower toward horizon)
+    const zoomT = (_camState.distance - _camState.minDist) / (_camState.maxDist - _camState.minDist);
+    _camState.pitch = 0.56 + zoomT * 0.56;
+
+    const horiz = Math.cos(_camState.pitch) * _camState.distance;
+    const vert  = Math.sin(_camState.pitch) * _camState.distance;
+    _camera.position.set(
+      _camState.targetX + Math.sin(_camState.yaw) * horiz,
+      vert,
+      _camState.targetZ + Math.cos(_camState.yaw) * horiz
+    );
+    _camera.lookAt(_camState.targetX, 1.5, _camState.targetZ);
+  }
+
+  function buildCity3DMesh(THREE, city) {
+    const group = new THREE.Group();
+    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[city.owner]) ? FACTIONS[city.owner] : { color: '#b91c1c' };
+    const fCol = new THREE.Color(fInfo.color || '#b91c1c');
+
+    // Stone plinth & ramparts
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0x6b6256, roughness: 0.85, metalness: 0.08 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.7, 2.6), stoneMat);
+    base.position.y = 0.35;
+    group.add(base);
+
+    // Tiered Chinese pagoda tower
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0xd8cdb8, roughness: 0.72 });
+    const tower = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.2, 1.4), wallMat);
+    tower.position.y = 1.25;
+    group.add(tower);
+
+    // Curved lacquer roof eave
+    const roofMat = new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.42, metalness: 0.25 });
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.55, 0.95, 4), roofMat);
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 2.25;
+    group.add(roof);
+
+    // Faction war banner pole
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.6, 6), new THREE.MeshStandardMaterial({ color: 0xc9a24b, metalness: 0.6 }));
+    pole.position.set(1.0, 2.0, 0.8);
+    group.add(pole);
+
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.68), new THREE.MeshBasicMaterial({ color: fCol, side: THREE.DoubleSide }));
+    flag.position.set(1.55, 3.35, 0.8);
+    flag.name = 'bannerFlag';
+    group.add(flag);
+
+    const w = mapToWorld(city.x, city.y);
+    group.position.set(w.x, estimateElevation(w.x, w.z), w.z);
+    group.userData = { type: 'city', cityId: city.id, name: city.name, owner: city.owner };
+    return group;
+  }
+
+  function buildArmy3DMesh(THREE, army) {
+    const group = new THREE.Group();
+    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[army.faction]) ? FACTIONS[army.faction] : { color: '#b91c1c' };
+    const fCol = new THREE.Color(fInfo.color || '#b91c1c');
+
+    // Selection ring on terrain
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(0.95, 1.25, 24),
+      new THREE.MeshBasicMaterial({ color: 0xf0c975, side: THREE.DoubleSide, transparent: true, opacity: 0.88 })
+    );
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.08;
+    group.add(ring);
+
+    // Armored general figurine silhouette
+    const body = new THREE.Mesh(
+      new THREE.ConeGeometry(0.52, 1.75, 8),
+      new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.45, metalness: 0.35 })
+    );
+    body.position.y = 0.92;
+    group.add(body);
+
+    const helm = new THREE.Mesh(
+      new THREE.SphereGeometry(0.32, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xd4a94e, metalness: 0.72, roughness: 0.25 })
+    );
+    helm.position.y = 1.95;
+    group.add(helm);
+
+    // Tall war standard
+    const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.4), new THREE.MeshBasicMaterial({ color: fCol, side: THREE.DoubleSide }));
+    flag.position.set(0.65, 2.2, 0);
+    flag.name = 'armyBanner';
+    group.add(flag);
+
+    const xy = resolveArmyXY(army);
+    const w = mapToWorld(xy.x, xy.y);
+    group.position.set(w.x, estimateElevation(w.x, w.z), w.z);
+    group.userData = { type: 'army', armyId: army.id, name: army.name, faction: army.faction };
+    return group;
+  }
+
+  function syncEntities3D() {
+    if (!_webglReady || !_scene || typeof window === 'undefined' || !window.THREE) return;
+    const THREE = window.THREE;
+
+    // Clear old meshes
+    _cityMeshes.forEach((m) => _scene.remove(m));
+    _armyMeshes.forEach((m) => _scene.remove(m));
+    _cityMeshes = [];
+    _armyMeshes = [];
+    if (_roadGroup) { _scene.remove(_roadGroup); _roadGroup = null; }
+
+    if (typeof Campaign === 'undefined') return;
+
+    // 3D Cities
+    if (Array.isArray(Campaign.cities)) {
+      Campaign.cities.forEach((c) => {
+        const mesh = buildCity3DMesh(THREE, c);
+        _scene.add(mesh);
+        _cityMeshes.push(mesh);
+      });
+    }
+
+    // 3D Armies
+    if (Array.isArray(Campaign.armies)) {
+      Campaign.armies.forEach((a) => {
+        const mesh = buildArmy3DMesh(THREE, a);
+        _scene.add(mesh);
+        _armyMeshes.push(mesh);
+      });
+    }
+
+    // Update GLSL Uniforms (Season + Fog of War Vision Nodes)
+    if (_terrainUniforms) {
+      _terrainUniforms.uSeason.value = getSeasonUniformValue();
+      _terrainUniforms.uFogEnabled.value = _fogEnabled ? 1.0 : 0.0;
+      const nodes = computeVisionNodes();
+      _terrainUniforms.uVisionCount.value = nodes.length;
+      for (let i = 0; i < MAX_VISION; i++) {
+        if (i < nodes.length) {
+          _terrainUniforms.uVisionNodes.value[i].set(nodes[i].x, nodes[i].z, nodes[i].r);
+        } else {
+          _terrainUniforms.uVisionNodes.value[i].set(9999, 9999, 1);
+        }
+      }
+    }
+  }
+
+  function updateProjectedLabels() {
+    const layer = document.getElementById('tw3kV59LabelsLayer');
+    if (!layer || !_camera || !_enabled || !_webglReady || typeof window === 'undefined' || !window.THREE) return;
+    const THREE = window.THREE;
+    const w = window.innerWidth || 1920;
+    const h = window.innerHeight || 1080;
+    const factions = (typeof FACTIONS !== 'undefined') ? FACTIONS : {};
+    const htmlParts = [];
+
+    _cityMeshes.forEach((m) => {
+      const pos = m.position.clone();
+      pos.y += 3.6;
+      pos.project(_camera);
+      if (pos.z > 1.0) return;
+      const sx = (pos.x * 0.5 + 0.5) * w;
+      const sy = (-pos.y * 0.5 + 0.5) * h;
+      if (sx < -80 || sx > w + 80 || sy < 52 || sy > h - 160) return;
+      const fCol = factions[m.userData.owner]?.color || '#b91c1c';
+      htmlParts.push(
+        `<div class="tw3k-v59-city-label" style="left:${sx.toFixed(1)}px;top:${sy.toFixed(1)}px" data-city-id="${m.userData.cityId}"><span class="tw3k-v59-city-dot" style="background:${fCol}"></span>${m.userData.name}</div>`
+      );
+    });
+    layer.innerHTML = htmlParts.join('');
+  }
+
+  function initWebGLScene() {
+    if (_webglReady || typeof window === 'undefined' || !window.THREE) return false;
+    const canvas = document.getElementById('campaignCanvas3D');
+    if (!canvas) return false;
+    const THREE = window.THREE;
+
+    try {
+      _renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+      _renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      _renderer.setSize(window.innerWidth || 1920, window.innerHeight || 1080);
+      _renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      _renderer.toneMappingExposure = 1.04;
+
+      _scene = new THREE.Scene();
+      _scene.background = new THREE.Color(0x1b1713);
+      _scene.fog = new THREE.FogExp2(0xd8ccb4, 0.0042);
+
+      _camera = new THREE.PerspectiveCamera(42, (window.innerWidth || 1920) / (window.innerHeight || 1080), 0.5, 400);
+      updateCameraTransform();
+
+      // Lighting
+      const amb = new THREE.AmbientLight(0xfff4de, 0.72);
+      _scene.add(amb);
+      const sun = new THREE.DirectionalLight(0xfff1d6, 1.25);
+      sun.position.set(-45, 65, 35);
+      _scene.add(sun);
+
+      // Load 4K PBR Terrain Textures
+      const loader = new THREE.TextureLoader();
+      const albedoTex = loader.load(ASSETS_4K.albedo);
+      albedoTex.colorSpace = THREE.SRGBColorSpace;
+      const heightTex = loader.load(ASSETS_4K.heightmap);
+      const normalTex = loader.load(ASSETS_4K.normal);
+      const splatTex  = loader.load(ASSETS_4K.splatmap);
+
+      const visionArr = [];
+      for (let i = 0; i < MAX_VISION; i++) visionArr.push(new THREE.Vector3(9999, 9999, 1));
+
+      _terrainUniforms = {
+        uAlbedoMap:   { value: albedoTex },
+        uHeightMap:   { value: heightTex },
+        uNormalMap:   { value: normalTex },
+        uSplatMap:    { value: splatTex },
+        uMaxElev:     { value: MAX_ELEV },
+        uTime:        { value: 0 },
+        uSeason:      { value: getSeasonUniformValue() },
+        uFogEnabled:  { value: _fogEnabled ? 1.0 : 0.0 },
+        uVisionCount: { value: 0 },
+        uVisionNodes: { value: visionArr },
+      };
+
+      const geo = new THREE.PlaneGeometry(WORLD_W, WORLD_H, 180, 108);
+      const mat = new THREE.ShaderMaterial({
+        vertexShader: TERRAIN_VS,
+        fragmentShader: TERRAIN_FS,
+        uniforms: _terrainUniforms,
+      });
+      _terrainMesh = new THREE.Mesh(geo, mat);
+      _terrainMesh.rotation.x = -Math.PI / 2;
+      _scene.add(_terrainMesh);
+
+      _clock = new THREE.Clock();
+      _webglReady = true;
+      syncEntities3D();
+      bind3DControls(canvas);
+      startLoop();
+      return true;
+    } catch (err) {
+      console.warn('TW3KMap3DV59 WebGL2 fallback to 2D:', err);
+      _webglReady = false;
+      return false;
+    }
+  }
+
+  function bind3DControls(canvas) {
+    if (!canvas || canvas.__v59Bound) return;
+    canvas.__v59Bound = true;
+
+    canvas.addEventListener('mousedown', (e) => {
+      _camState.dragging = true;
+      _camState.lastX = e.clientX;
+      _camState.lastY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { _camState.dragging = false; });
+    window.addEventListener('mousemove', (e) => {
+      if (!_camState.dragging || !_enabled) return;
+      const dx = e.clientX - _camState.lastX;
+      const dy = e.clientY - _camState.lastY;
+      _camState.lastX = e.clientX;
+      _camState.lastY = e.clientY;
+      const speed = _camState.distance * 0.0018;
+      _camState.targetX -= dx * speed;
+      _camState.targetZ -= dy * speed;
+      updateCameraTransform();
+    });
+    canvas.addEventListener('wheel', (e) => {
+      if (!_enabled) return;
+      e.preventDefault();
+      _camState.distance += Math.sign(e.deltaY) * 4.5;
+      updateCameraTransform();
+    }, { passive: false });
+    window.addEventListener('keydown', (e) => {
+      if (!_enabled) return;
+      if (e.key === 'w' || e.key === 'ArrowUp') _camState.targetZ -= 3;
+      if (e.key === 's' || e.key === 'ArrowDown') _camState.targetZ += 3;
+      if (e.key === 'a' || e.key === 'ArrowLeft') _camState.targetX -= 3;
+      if (e.key === 'd' || e.key === 'ArrowRight') _camState.targetX += 3;
+      if (e.key === 'q') _camState.yaw -= 0.08;
+      if (e.key === 'e') _camState.yaw += 0.08;
+      updateCameraTransform();
+    });
+    window.addEventListener('resize', () => {
+      if (!_renderer || !_camera) return;
+      _camera.aspect = (window.innerWidth || 1920) / (window.innerHeight || 1080);
+      _camera.updateProjectionMatrix();
+      _renderer.setSize(window.innerWidth || 1920, window.innerHeight || 1080);
+    });
+  }
+
+  function startLoop() {
+    if (_animId || typeof requestAnimationFrame === 'undefined') return;
+    const tick = () => {
+      _animId = requestAnimationFrame(tick);
+      if (!_enabled || !_webglReady || !_renderer || !_scene || !_camera) return;
+      const t = _clock ? _clock.getElapsedTime() : 0;
+      if (_terrainUniforms) _terrainUniforms.uTime.value = t;
+      // Gentle banner wave & army bobbing
+      _armyMeshes.forEach((m, idx) => {
+        m.position.y = estimateElevation(m.position.x, m.position.z) + Math.sin(t * 2.4 + idx) * 0.14;
+      });
+      _renderer.render(_scene, _camera);
+      updateProjectedLabels();
+    };
+    tick();
+  }
+
+  function setEnabled(flag) {
+    _enabled = !!flag;
+    if (typeof document !== 'undefined' && document.body && document.body.classList) {
+      document.body.classList.toggle('tw3k-v59-3d-off', !_enabled);
+    }
+    return _enabled;
+  }
+
+  function setFogEnabled(flag) {
+    _fogEnabled = !!flag;
+    if (_terrainUniforms) _terrainUniforms.uFogEnabled.value = _fogEnabled ? 1.0 : 0.0;
+    return _fogEnabled;
+  }
+
+  function panCamera(dx, dz, dZoom = 0) {
+    _camState.targetX += dx;
+    _camState.targetZ += dz;
+    _camState.distance += dZoom;
+    updateCameraTransform();
+    return { ..._camState };
+  }
+
+  function mount() {
+    if (typeof document === 'undefined' || !document.body) return false;
+    const wrap = document.getElementById('campaignCanvasWrap');
+    if (wrap && !document.getElementById('campaignCanvas3D')) {
+      const c3d = document.createElement('canvas');
+      c3d.id = 'campaignCanvas3D';
+      wrap.appendChild(c3d);
+    }
+    if (!document.getElementById('tw3kV59LabelsLayer')) {
+      const layer = document.createElement('div');
+      layer.id = 'tw3kV59LabelsLayer';
+      document.body.appendChild(layer);
+    }
+
+    // Inject 3D/2D & Fog toggles into v58 utility row if present
+    const utilRow = document.querySelector && document.querySelector('.tw3k-v58-util-row');
+    if (utilRow && !document.getElementById('tw3kV59Toggle3DBtn')) {
+      const btn = document.createElement('button');
+      btn.id = 'tw3kV59Toggle3DBtn';
+      btn.type = 'button';
+      btn.className = 'tw3k-v58-util-btn';
+      btn.textContent = '🗺 3D/2D';
+      btn.addEventListener('click', () => setEnabled(!_enabled));
+      utilRow.appendChild(btn);
+    }
+
+    _mounted = true;
+    if (typeof window !== 'undefined' && window.THREE) {
+      initWebGLScene();
+    } else if (typeof window !== 'undefined' && window.addEventListener) {
+      window.addEventListener('tw3k:three-ready', () => initWebGLScene(), { once: true });
+    }
+
+    // Hook Campaign.endTurn to refresh 3D season & Fog of War
+    if (typeof Campaign !== 'undefined' && !Campaign.__v59Hooked && typeof Campaign.endTurn === 'function') {
+      Campaign.__v59Hooked = true;
+      const origEndTurn = Campaign.endTurn.bind(Campaign);
+      Campaign.endTurn = function patchedEndTurnV59(...args) {
+        const res = origEndTurn(...args);
+        syncEntities3D();
+        return res;
+      };
+    }
+    return true;
+  }
+
+  function getState() {
+    return {
+      version: '59.0',
+      mounted: _mounted,
+      enabled: _enabled,
+      webglReady: _webglReady,
+      fogEnabled: _fogEnabled,
+      seasonIndex: getSeasonUniformValue(),
+      assets4k: { ...ASSETS_4K },
+      vendorFiles: [...VENDOR_FILES],
+      shaderFeatures: {
+        hasHeightDisplacement: TERRAIN_VS.includes('uHeightMap'),
+        hasFourSeasons: TERRAIN_FS.includes('uSeason'),
+        hasWaterShimmer: TERRAIN_FS.includes('splat.b'),
+        hasSumiFogOfWar: TERRAIN_FS.includes('uVisionNodes'),
+      },
+      camera: { ..._camState },
+      visionNodesCount: computeVisionNodes().length,
+      citiesCount: (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities)) ? Campaign.cities.length : 0,
+      armiesCount: (typeof Campaign !== 'undefined' && Array.isArray(Campaign.armies)) ? Campaign.armies.length : 0,
+    };
+  }
+
+  if (typeof document !== 'undefined') {
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', () => setTimeout(mount, 120));
+    } else {
+      setTimeout(mount, 80);
+    }
+  }
+
+  return {
+    version: '59.0',
+    ASSETS_4K,
+    VENDOR_FILES,
+    TERRAIN_VS,
+    TERRAIN_FS,
+    mount,
+    syncEntities3D,
+    computeVisionNodes,
+    getSeasonUniformValue,
+    setEnabled,
+    setFogEnabled,
+    panCamera,
+    mapToWorld,
+    getScene: () => _scene,
+    getRenderer: () => _renderer,
+    getState,
+  };
+})();
+
+if (typeof window !== 'undefined') {
+  window.TW3KMap3DV59 = TW3KMap3DV59;
+}

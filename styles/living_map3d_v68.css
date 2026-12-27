@@ -1,0 +1,49 @@
+/* ==========================================================================
+   PHASE 68 (v68.0): LIVING 3D CAMPAIGN MAP LAYERS BAR
+   ========================================================================== */
+
+#tw3kV68MapLayersBar {
+  position: fixed;
+  right: 18px;
+  top: 66px;
+  z-index: 4130;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, rgba(22, 18, 14, 0.92), rgba(14, 11, 9, 0.92));
+  border: 1px solid rgba(197, 159, 89, 0.45);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+  color: #f3ead8;
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 11px;
+}
+#tw3kV68MapLayersBar.hidden { display: none !important; }
+
+.v68-bar-title {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #d4ad63;
+  font-weight: 700;
+}
+.v68-layer-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid rgba(197, 159, 89, 0.3);
+  background: rgba(34, 26, 20, 0.85);
+  color: #d6c8ad;
+  font-size: 11px;
+  cursor: pointer;
+}
+.v68-layer-btn.on {
+  border-color: #f0cf85;
+  background: rgba(124, 45, 18, 0.65);
+  color: #fff8e7;
+  font-weight: 700;
+}

@@ -1,0 +1,298 @@
+/* ============================================================================
+ * TUYẾT TRUNG HÃN ĐAO HÀNH — PHASE 107 (v107.0)
+ * Clean 4-Corner TW:3K Campaign HUD (1280x720 & 1920x1080)
+ * Removes dev docks (#tw3kV70AudioDock, #tw3kV68MapLayersBar), makes Stances &
+ * Advisor contextual, eliminates all collisions, and styles framed plaques.
+ * ============================================================================ */
+
+/* --- 1. REMOVE DEV DOCKS FROM MAIN SCREEN (MOVED TO SETTINGS & ENCYCLOPEDIA) --- */
+#tw3kV70AudioDock,
+#tw3kV68MapLayersBar,
+#tw3kV73FactionMechanicBar {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* --- 2. CONTEXTUAL ADVISOR & STANCE BAR --- */
+body[data-ui-screen="CHIEN_DICH"]:not([data-advisor-open="1"]) #tw3kV71AdvisorPanel {
+  display: none !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-advisor-open="1"] #tw3kV71AdvisorPanel {
+  top: 174px !important;
+  right: 12px !important;
+  width: 268px !important;
+  max-height: calc(100vh - 300px) !important;
+  overflow-y: auto !important;
+  z-index: 620 !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"]:not([data-army-selected="1"]) #tw3kV64StanceSupplyBar {
+  display: none !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV64StanceSupplyBar {
+  bottom: 16px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  max-width: calc(100vw - 440px) !important;
+  z-index: 610 !important;
+}
+
+/* --- 3. CLEAN 4-CORNER CAMPAIGN HUD (ZERO COLLISION AT 1280x720) --- */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-left {
+  top: 10px !important;
+  left: 12px !important;
+  max-width: 560px !important;
+  gap: 8px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58FactionName {
+  max-width: 175px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 14px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58FactionSub {
+  font-size: 11px !important;
+  color: #d6bc8a !important;
+}
+
+/* Top-center compact resource bar positioned strictly between top-left & minimap */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-bar {
+  top: 10px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  padding: 6px 14px !important;
+  gap: 14px !important;
+  max-width: calc(100vw - 510px) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  background: linear-gradient(180deg, rgba(22, 16, 12, 0.94), rgba(14, 10, 8, 0.92)) !important;
+  border: 1px solid rgba(204, 162, 86, 0.42) !important;
+  border-radius: 7px !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55) !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-res-item {
+  font-size: 11px !important;
+  gap: 4px !important;
+}
+
+/* Top-right Minimap + clean utility row */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-right {
+  top: 10px !important;
+  right: 12px !important;
+  width: 222px !important;
+  gap: 6px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58Minimap {
+  width: 210px !important;
+  height: 112px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58LegacyBtn,
+body[data-ui-screen="CHIEN_DICH"] #v64OpenFactionSelectTopBtn,
+body[data-ui-screen="CHIEN_DICH"] #v65OpenSpyFamilyTopBtn,
+body[data-ui-screen="CHIEN_DICH"] #v66OpenDiploEmperorTopBtn,
+body[data-ui-screen="CHIEN_DICH"] #tw3kV59Toggle3DBtn,
+body[data-ui-screen="CHIEN_DICH"] #tw3kV63BgmBtn,
+body[data-ui-screen="CHIEN_DICH"] #tw3kV63IntroBtn {
+  display: none !important;
+}
+
+.v107-util-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: flex-end;
+  pointer-events: auto;
+}
+
+.v107-util-btn {
+  padding: 4px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(196, 155, 82, 0.38);
+  background: rgba(24, 18, 13, 0.92);
+  color: #ead9b8;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.v107-util-btn:hover,
+.v107-util-btn.active {
+  border-color: #e6be6c;
+  background: rgba(114, 29, 25, 0.92);
+  color: #fff5dc;
+}
+
+/* Bottom-left framed leader plaque (no raw white rectangle!) */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner {
+  bottom: 14px !important;
+  left: 14px !important;
+  display: flex !important;
+  align-items: center !important;
+  gap: 10px !important;
+  padding: 8px 12px 8px 8px !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(204, 162, 86, 0.45) !important;
+  background: linear-gradient(180deg, rgba(24, 18, 13, 0.95), rgba(14, 10, 8, 0.94)) !important;
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.65) !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58LeaderCutout {
+  width: 68px !important;
+  height: 86px !important;
+  object-fit: cover !important;
+  object-position: top center !important;
+  border-radius: 5px !important;
+  border: 1.5px solid #d4af64 !important;
+  background: #1a1410 !important;
+  filter: none !important;
+}
+
+/* Bottom-right Turn Seal & Season Pill (unobstructed!) */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-season-corner {
+  bottom: 14px !important;
+  right: 14px !important;
+  z-index: 590 !important;
+}
+
+/* Voice subtitle sits neatly above bottom edge without colliding */
+body[data-ui-screen="CHIEN_DICH"] #tw3kV70VoiceSubtitle {
+  bottom: 20px !important;
+}
+
+/* --- 4. CLEAN VIETNAMESE SETTINGS MODAL (AUDIO 5-CH + 3D LAYERS) --- */
+#tw3kSettingsModalV107 {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9950;
+  background: rgba(8, 6, 5, 0.78);
+  backdrop-filter: blur(4px);
+  align-items: center;
+  justify-content: center;
+  font-family: system-ui, -apple-system, sans-serif;
+  color: #f2e4c7;
+}
+
+#tw3kSettingsModalV107.open {
+  display: flex;
+}
+
+.v107-settings-card {
+  width: 520px;
+  max-width: 92vw;
+  max-height: 86vh;
+  overflow-y: auto;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 100, 0.5);
+  background: linear-gradient(180deg, #1b140f, #110d0a);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.78);
+  padding: 18px 20px;
+}
+
+.v107-settings-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(196, 155, 82, 0.28);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.v107-settings-title {
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 18px;
+  font-weight: 800;
+  color: #f7e6c2;
+}
+
+.v107-settings-close {
+  padding: 5px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(196, 155, 82, 0.4);
+  background: rgba(40, 28, 20, 0.9);
+  color: #eedbb8;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v107-settings-section {
+  margin-bottom: 14px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: rgba(29, 21, 16, 0.85);
+  border: 1px solid rgba(196, 155, 82, 0.2);
+}
+
+.v107-settings-sec-title {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #d9b468;
+  margin-bottom: 8px;
+}
+
+.v107-slider-row {
+  display: grid;
+  grid-template-columns: 140px 1fr 42px;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+
+.v107-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12px;
+  padding: 5px 0;
+}
+
+/* --- 5. PERFECT 1280x720 POLISH: COMPACT PLAQUE, CONTEXTUAL RETINUE & UNCLIPPED TOP BAR --- */
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-bar {
+  left: 50% !important;
+  padding: 5px 12px !important;
+  gap: 10px !important;
+  max-width: calc(100vw - 455px) !important;
+  font-size: 11px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner {
+  height: auto !important;
+  min-height: 0 !important;
+  max-width: 310px !important;
+  padding: 8px 12px 8px 8px !important;
+  bottom: 14px !important;
+  left: 14px !important;
+  top: auto !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner::before,
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner::after {
+  display: none !important;
+}
+
+/* Retinue 18-unit dock appears contextually when an army is selected (just like TW:3K!) */
+body[data-ui-screen="CHIEN_DICH"]:not([data-army-selected="1"]) #tw3kV58RetinueWrap {
+  display: none !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV58RetinueWrap {
+  left: 336px !important;
+  right: 175px !important;
+  width: auto !important;
+  transform: none !important;
+  bottom: 14px !important;
+}

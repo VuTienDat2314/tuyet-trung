@@ -1,0 +1,583 @@
+/* ============================================================================
+ * TUYẾT TRUNG HÃN ĐAO HÀNH — PHASE 106 (v106.0)
+ * Strict TW:3K Screen State Machine + Full-Screen Main Menu & Faction Select
+ * Zero overlap at 1280x720 & 1920x1080 | Pure Vietnamese | Dark Lacquer & Bronze
+ * ============================================================================ */
+
+/* --- 1. STRICT SCREEN STATE ISOLATION --- */
+body[data-ui-screen="MENU_CHINH"] #tw3kHudV58Host,
+body[data-ui-screen="MENU_CHINH"] #tw3kHudV58,
+body[data-ui-screen="MENU_CHINH"] #tw3kV58MapVignette,
+body[data-ui-screen="MENU_CHINH"] #tw3kV59LabelsLayer,
+body[data-ui-screen="MENU_CHINH"] #tw3kV61SettlementBar,
+body[data-ui-screen="MENU_CHINH"] #tw3kV63IntroOverlay,
+body[data-ui-screen="MENU_CHINH"] #tw3kV64StanceSupplyBar,
+body[data-ui-screen="MENU_CHINH"] #tw3kV68MapLayersBar,
+body[data-ui-screen="MENU_CHINH"] #tw3kV69BattleControls,
+body[data-ui-screen="MENU_CHINH"] #tw3kV70AudioDock,
+body[data-ui-screen="MENU_CHINH"] #tw3kV70VoiceSubtitle,
+body[data-ui-screen="MENU_CHINH"] #tw3kV71AdvisorPanel,
+body[data-ui-screen="MENU_CHINH"] #tw3kV73FactionMechanicBar,
+body[data-ui-screen="MENU_CHINH"] #factionSelectModal,
+body[data-ui-screen="CHON_PHE"] #tw3kHudV58Host,
+body[data-ui-screen="CHON_PHE"] #tw3kHudV58,
+body[data-ui-screen="CHON_PHE"] #tw3kV58MapVignette,
+body[data-ui-screen="CHON_PHE"] #tw3kV59LabelsLayer,
+body[data-ui-screen="CHON_PHE"] #tw3kV61SettlementBar,
+body[data-ui-screen="CHON_PHE"] #tw3kV63IntroOverlay,
+body[data-ui-screen="CHON_PHE"] #tw3kV64StanceSupplyBar,
+body[data-ui-screen="CHON_PHE"] #tw3kV68MapLayersBar,
+body[data-ui-screen="CHON_PHE"] #tw3kV69BattleControls,
+body[data-ui-screen="CHON_PHE"] #tw3kV70AudioDock,
+body[data-ui-screen="CHON_PHE"] #tw3kV70VoiceSubtitle,
+body[data-ui-screen="CHON_PHE"] #tw3kV71AdvisorPanel,
+body[data-ui-screen="CHON_PHE"] #tw3kV73FactionMechanicBar,
+body[data-ui-screen="CHON_PHE"] #factionSelectModal {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Battle-only terrain bar never leaks onto Campaign Map */
+body[data-ui-screen="CHIEN_DICH"] #tw3kV69BattleControls,
+body[data-ui-screen="CHIEN_DICH"] #factionSelectModal {
+  display: none !important;
+  pointer-events: none !important;
+}
+
+/* Show/hide Main Menu & Faction Select overlays strictly by state */
+#tw3kMainMenuV106,
+#tw3kFactionSelectV106 {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 9800;
+  font-family: 'Noto Serif', 'Merriweather', Georgia, serif;
+  color: #f3e6cb;
+  overflow: hidden;
+  user-select: none;
+}
+
+body[data-ui-screen="MENU_CHINH"] #tw3kMainMenuV106 {
+  display: flex;
+}
+
+body[data-ui-screen="CHON_PHE"] #tw3kFactionSelectV106 {
+  display: flex;
+  flex-direction: column;
+}
+
+/* --- 2. FULL-SCREEN MAIN MENU (TW:3K INK-WASH & BRONZE) --- */
+#tw3kMainMenuV106 {
+  background: #0d0a08;
+  align-items: stretch;
+  justify-content: flex-start;
+}
+
+.v106-menu-bg {
+  position: absolute;
+  inset: 0;
+  background-image: url('../assets/events/evt_beiliang_march.webp');
+  background-size: cover;
+  background-position: center center;
+  filter: saturate(0.88) brightness(0.76);
+  transform: scale(1.02);
+}
+
+.v106-menu-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(11, 8, 6, 0.94) 0%, rgba(16, 11, 8, 0.80) 34%, rgba(14, 10, 8, 0.28) 68%, rgba(10, 7, 5, 0.52) 100%),
+    linear-gradient(180deg, rgba(8, 6, 5, 0.55) 0%, transparent 25%, transparent 78%, rgba(8, 6, 5, 0.78) 100%);
+}
+
+.v106-menu-rail {
+  position: relative;
+  z-index: 2;
+  width: 420px;
+  max-width: 92vw;
+  height: 100%;
+  padding: 44px 40px 32px 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border-right: 1px solid rgba(199, 157, 83, 0.25);
+  background: linear-gradient(180deg, rgba(16, 12, 9, 0.72), rgba(11, 8, 6, 0.88));
+  backdrop-filter: blur(4px);
+}
+
+.v106-brand-block {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v106-seal-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.v106-vermilion-seal {
+  width: 52px;
+  height: 52px;
+  border-radius: 6px;
+  border: 2px solid #d4af64;
+  background: linear-gradient(145deg, #8b1c1c, #5c0f0f);
+  color: #f9e6b8;
+  font-size: 28px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(246, 211, 123, 0.22);
+}
+
+.v106-brand-kicker {
+  font-size: 11px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: #cfa962;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+}
+
+.v106-brand-title {
+  margin: 0;
+  font-size: 30px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: #f8ead0;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.85);
+}
+
+.v106-brand-sub {
+  font-size: 13px;
+  color: #cbb897;
+  line-height: 1.45;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.v106-menu-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: auto 0;
+  padding: 20px 0;
+}
+
+.v106-menu-btn {
+  width: 100%;
+  padding: 13px 18px;
+  border-radius: 6px;
+  border: 1px solid rgba(196, 155, 82, 0.36);
+  background: linear-gradient(90deg, rgba(35, 26, 19, 0.90), rgba(24, 18, 13, 0.78));
+  color: #f3e4c5;
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: all 0.18s ease;
+}
+
+.v106-menu-btn:hover:not(:disabled) {
+  border-color: #e5be70;
+  background: linear-gradient(90deg, rgba(114, 29, 25, 0.92), rgba(52, 24, 18, 0.88));
+  color: #fff6e0;
+  transform: translateX(4px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+}
+
+.v106-menu-btn.primary {
+  border-color: #d9b061;
+  background: linear-gradient(90deg, #7f1d1d, #561313);
+  color: #fff3d4;
+}
+
+.v106-menu-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.v106-menu-btn-sub {
+  font-size: 11px;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-weight: 500;
+  color: #c9b38c;
+}
+
+.v106-menu-footer {
+  font-size: 11px;
+  color: #9e8c6e;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid rgba(196, 155, 82, 0.18);
+  padding-top: 12px;
+}
+
+/* --- 3. FULL-SCREEN FACTION & CAMPAIGN SELECT (TW:3K 3-COLUMN) --- */
+#tw3kFactionSelectV106 {
+  background:
+    radial-gradient(circle at 52% 45%, rgba(68, 45, 24, 0.36) 0%, rgba(16, 12, 9, 0.96) 68%),
+    #0e0b08;
+}
+
+.v106-fs-topbar {
+  height: 58px;
+  padding: 0 20px;
+  background: linear-gradient(180deg, rgba(24, 18, 13, 0.98), rgba(16, 12, 9, 0.96));
+  border-bottom: 1px solid rgba(199, 157, 83, 0.38);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.v106-fs-back {
+  padding: 7px 14px;
+  border-radius: 5px;
+  border: 1px solid rgba(196, 155, 82, 0.42);
+  background: rgba(36, 27, 20, 0.9);
+  color: #e9d7b5;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.v106-fs-back:hover {
+  border-color: #e8c374;
+  background: rgba(88, 25, 22, 0.9);
+  color: #fff;
+}
+
+.v106-fs-eras {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.v106-era-tab {
+  padding: 7px 13px;
+  border-radius: 5px;
+  border: 1px solid rgba(180, 145, 84, 0.28);
+  background: rgba(29, 22, 16, 0.85);
+  color: #c8b698;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.v106-era-tab.active {
+  border-color: #e0b868;
+  background: linear-gradient(180deg, #74201c, #4b1311);
+  color: #fff2d1;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+}
+
+.v106-fs-modes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.v106-mode-pill {
+  padding: 6px 12px;
+  border-radius: 5px;
+  border: 1px solid rgba(180, 145, 84, 0.30);
+  background: rgba(26, 20, 15, 0.85);
+  color: #c7b494;
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.v106-mode-pill.active {
+  border-color: #e3bb69;
+  background: rgba(154, 102, 26, 0.42);
+  color: #fff2cc;
+}
+
+.v106-fs-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: 295px minmax(340px, 1fr) 335px;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+/* Left column: Factions list */
+.v106-fs-list-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  background: rgba(20, 15, 11, 0.88);
+  border: 1px solid rgba(196, 155, 82, 0.28);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.v106-panel-head {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(196, 155, 82, 0.22);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #dfb970;
+  font-family: system-ui, -apple-system, sans-serif;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.v106-fs-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.v106-faction-row {
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 6px;
+  border: 1px solid rgba(180, 145, 84, 0.20);
+  background: rgba(31, 23, 17, 0.80);
+  color: #eadbc0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+  transition: all 0.14s ease;
+}
+
+.v106-faction-row:hover {
+  border-color: rgba(224, 184, 104, 0.65);
+  background: rgba(48, 35, 25, 0.92);
+}
+
+.v106-faction-row.active {
+  border-color: #e4bc6c;
+  background: linear-gradient(90deg, rgba(110, 29, 24, 0.85), rgba(45, 26, 18, 0.92));
+  box-shadow: inset 3px 0 0 #e8c06c;
+}
+
+.v106-row-seal {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1.5px solid #d4af64;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  font-weight: 900;
+  flex-shrink: 0;
+  background: rgba(15, 11, 8, 0.85);
+}
+
+.v106-row-meta {
+  min-width: 0;
+  flex: 1;
+}
+
+.v106-row-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #f6e7ca;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v106-row-leader {
+  font-size: 11px;
+  color: #bfae91;
+  font-family: system-ui, -apple-system, sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+/* Center column: 2K Full-Body Leader Stage */
+.v106-fs-stage {
+  position: relative;
+  min-height: 0;
+  border-radius: 8px;
+  border: 1px solid rgba(196, 155, 82, 0.30);
+  background:
+    radial-gradient(ellipse at 50% 38%, rgba(138, 98, 48, 0.24) 0%, rgba(18, 13, 10, 0.92) 72%),
+    url('../assets/battlefields/bg_central_plains.webp') center/cover no-repeat;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.v106-stage-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(14, 10, 8, 0.38) 0%, rgba(14, 10, 8, 0.12) 45%, rgba(12, 9, 7, 0.92) 100%);
+  pointer-events: none;
+}
+
+.v106-leader-portrait {
+  position: relative;
+  z-index: 1;
+  max-height: calc(100% - 88px);
+  max-width: 92%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 12px 26px rgba(0, 0, 0, 0.85));
+}
+
+.v106-stage-caption {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  padding: 12px 18px 14px;
+  text-align: center;
+  background: linear-gradient(180deg, transparent, rgba(12, 9, 7, 0.96) 40%);
+}
+
+.v106-stage-faction {
+  font-size: 22px;
+  font-weight: 800;
+  color: #f8e9cb;
+  letter-spacing: 0.03em;
+}
+
+.v106-stage-title {
+  font-size: 12px;
+  color: #d9b874;
+  font-family: system-ui, -apple-system, sans-serif;
+  margin-top: 3px;
+}
+
+/* Right column: Dossier & Launch CTA */
+.v106-fs-dossier {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
+  gap: 12px;
+  background: rgba(20, 15, 11, 0.90);
+  border: 1px solid rgba(196, 155, 82, 0.28);
+  border-radius: 8px;
+  padding: 14px;
+}
+
+.v106-dossier-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.v106-info-box {
+  background: rgba(31, 23, 17, 0.86);
+  border: 1px solid rgba(196, 155, 82, 0.22);
+  border-radius: 6px;
+  padding: 10px 12px;
+}
+
+.v106-info-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #d3ad64;
+  font-family: system-ui, -apple-system, sans-serif;
+  margin-bottom: 5px;
+}
+
+.v106-info-text {
+  font-size: 12px;
+  line-height: 1.5;
+  color: #e4d5ba;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.v106-stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.v106-stat-cell {
+  background: rgba(18, 13, 10, 0.85);
+  border: 1px solid rgba(196, 155, 82, 0.20);
+  border-radius: 5px;
+  padding: 8px 10px;
+}
+
+.v106-stat-k {
+  font-size: 10px;
+  color: #b4a285;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+
+.v106-stat-v {
+  font-size: 14px;
+  font-weight: 800;
+  color: #f6e4bc;
+  margin-top: 2px;
+}
+
+.v106-launch-btn {
+  width: 100%;
+  padding: 14px 16px;
+  border-radius: 6px;
+  border: 1.5px solid #e6be6c;
+  background: linear-gradient(180deg, #991b1b, #691010);
+  color: #fff6df;
+  font-family: 'Noto Serif', Georgia, serif;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+  transition: all 0.16s ease;
+  flex-shrink: 0;
+}
+
+.v106-launch-btn:hover {
+  background: linear-gradient(180deg, #b91c1c, #7f1d1d);
+  border-color: #f7d98c;
+  transform: translateY(-1px);
+}
+
+@media (max-width: 1100px) {
+  .v106-fs-body {
+    grid-template-columns: 240px 1fr 280px;
+    gap: 10px;
+    padding: 12px;
+  }
+}

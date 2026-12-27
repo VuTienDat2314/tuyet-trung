@@ -1,0 +1,115 @@
+{
+  "name": "tuyet-trung-han-dao-hanh-desktop",
+  "version": "107.0.0",
+  "description": "Tuyết Trung Hãn Đao Hành — Grand Strategy & Tactical Auto-Battler (TW:3K Commercial Desktop Edition)",
+  "author": "Thu — Indie Game Developer",
+  "license": "PROPRIETARY",
+  "main": "electron/main.js",
+  "scripts": {
+    "start": "electron .",
+    "qa": "node tests/run_qa_node.mjs",
+    "audit:balance": "node tests/run_balance_audit_v80.mjs",
+    "release:check": "npm run qa && npm run audit:balance",
+    "dist:win": "electron-builder --win nsis portable",
+    "dist:linux": "electron-builder --linux AppImage deb",
+    "dist:mac": "electron-builder --mac dmg",
+    "dist:all": "electron-builder -mwl",
+    "test:e2e": "node tests/run_e2e_chromium_v105.mjs",
+    "release:gold": "npm run qa && npm run audit:balance && npm run test:e2e"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.tuyettrung.handaohanh.tw3k",
+    "productName": "Tuyet Trung Han Dao Hanh",
+    "copyright": "Copyright © 2026 Tuyet Trung Han Dao Hanh",
+    "asar": true,
+    "asarUnpack": [
+      "mods/**/*",
+      "assets/audio/**/*"
+    ],
+    "directories": {
+      "output": "dist_release"
+    },
+    "files": [
+      "index.html",
+      "electron/**/*",
+      "assets/**/*",
+      "data/**/*",
+      "engine/**/*",
+      "styles/**/*",
+      "ui/**/*",
+      "vendor/**/*",
+      "mods/**/*",
+      "README_RELEASE_V80.md",
+      "!tests/**/*",
+      "!**/*.map",
+      "!**/.DS_Store",
+      "!**/*.bak"
+    ],
+    "extraResources": [
+      {
+        "from": "mods",
+        "to": "mods",
+        "filter": [
+          "**/*.json"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "TuyetTrungHanDaoHanh_v${version}_Win64_${target}.${ext}",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "category": "Game",
+      "artifactName": "TuyetTrungHanDaoHanh_v${version}_Linux_${arch}.${ext}",
+      "icon": "build/icon.png"
+    },
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.strategy-games",
+      "artifactName": "TuyetTrungHanDaoHanh_v${version}_macOS.${ext}",
+      "icon": "build/icon.png"
+    },
+    "compression": "maximum"
+  }
+}

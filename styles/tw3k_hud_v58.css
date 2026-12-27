@@ -1,0 +1,702 @@
+/* =========================================================================
+   PHASE 58 (v58.0): TRUE TOTAL WAR: THREE KINGDOMS 100vw x 100vh HUD
+   Zero boxed web layout, organic sumi-e ink-cloud masks, 2K cutout bleed,
+   3-General x 6 Vertical Unit Cards dock, 5-Season watercolor wheel
+   ========================================================================= */
+
+@keyframes tw3kV58PulseGold {
+  0%, 100% { box-shadow: 0 0 14px rgba(212, 168, 83, 0.55), inset 0 0 10px rgba(255, 224, 150, 0.25); }
+  50%      { box-shadow: 0 0 26px rgba(242, 196, 100, 0.90), inset 0 0 16px rgba(255, 232, 170, 0.45); }
+}
+
+@keyframes tw3kV58FloatIn {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+body.tw3k-v58-fullscreen {
+  margin: 0 !important;
+  padding: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  overflow: hidden !important;
+  background: #14110e !important;
+  font-family: 'Noto Serif', 'Georgia', 'Times New Roman', serif;
+  color: #f3ead8;
+  user-select: none;
+}
+
+/* Hide legacy boxed web chrome when in TW:3K fullscreen campaign mode */
+body.tw3k-v58-fullscreen > header.tw3k-lacquer-header,
+body.tw3k-v58-fullscreen #campSeasonHint,
+body.tw3k-v58-fullscreen #campFactionMechanicBar,
+body.tw3k-v58-fullscreen #tw3kMapHudPill,
+body.tw3k-v58-fullscreen #tw3kFactionConsole,
+body.tw3k-v58-fullscreen #tw3kSeasonWheel,
+body.tw3k-v58-fullscreen #tw3kBronzeEndTurnBtn,
+body.tw3k-v58-fullscreen #tw3kRetinueDockV54,
+body.tw3k-v58-fullscreen .tw3k-camera-controls-v54 {
+  display: none !important;
+}
+
+/* Keep legacy resource/header strip hidden in DOM (still updated by engine!) */
+body.tw3k-v58-fullscreen #campaignView {
+  position: fixed !important;
+  inset: 0 !important;
+  max-width: none !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  display: block !important;
+  z-index: 1;
+}
+
+/* Hide legacy top resource card inside campaignView */
+body.tw3k-v58-fullscreen #campaignView > div:first-child > div:first-child {
+  display: none !important;
+}
+
+/* Hide legacy bottom log / right sidebar unless inspector drawer is toggled open */
+body.tw3k-v58-fullscreen #campaignView > div:nth-child(2) {
+  position: fixed !important;
+  top: 74px !important;
+  right: 16px !important;
+  width: 340px !important;
+  max-height: calc(100vh - 280px) !important;
+  overflow-y: auto !important;
+  z-index: 45 !important;
+  background: rgba(18, 14, 11, 0.94) !important;
+  border: 1px solid rgba(208, 169, 98, 0.45) !important;
+  border-radius: 6px !important;
+  padding: 12px !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.75) !important;
+  color: #efe6d5 !important;
+  display: none !important;
+}
+body.tw3k-v58-fullscreen.tw3k-v58-inspector-open #campaignView > div:nth-child(2) {
+  display: block !important;
+}
+
+/* Full-bleed 100vw x 100vh Campaign Map Viewport */
+body.tw3k-v58-fullscreen #campaignCanvasWrap {
+  position: fixed !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  border: none !important;
+  border-radius: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #e6dac3 !important;
+  z-index: 1 !important;
+  overflow: hidden !important;
+}
+
+body.tw3k-v58-fullscreen #campaignCanvas {
+  width: 100vw !important;
+  height: 100vh !important;
+  display: block !important;
+}
+
+/* Subtle painted atmospheric edge vignette over map */
+#tw3kV58MapVignette {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 84% 78% at 50% 48%, rgba(0,0,0,0) 64%, rgba(16,12,8,0.44) 100%),
+    linear-gradient(180deg, rgba(14,11,8,0.52) 0%, rgba(14,11,8,0) 11%, rgba(14,11,8,0) 80%, rgba(12,9,7,0.68) 100%);
+}
+
+/* =========================================================================
+   MAIN FLOATING EDGE-TO-EDGE HUD CONTAINER
+   ========================================================================= */
+#tw3kHudV58 {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  pointer-events: none;
+  display: block;
+}
+#tw3kHudV58 .tw3k-interactive {
+  pointer-events: auto;
+}
+
+/* -------------------------------------------------------------------------
+   1. TOP-CENTER IMPERIAL RESOURCE RIBBON (Feathered Sumi-e Lacquer)
+   ------------------------------------------------------------------------- */
+.tw3k-v58-top-bar {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 720px;
+  max-width: 960px;
+  height: 46px;
+  padding: 0 38px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: linear-gradient(90deg,
+    rgba(16,13,10,0) 0%,
+    rgba(17,13,10,0.88) 8%,
+    rgba(22,17,13,0.93) 50%,
+    rgba(17,13,10,0.88) 92%,
+    rgba(16,13,10,0) 100%);
+  border-bottom: 1px solid rgba(212, 172, 98, 0.42);
+  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.45);
+}
+
+.tw3k-v58-top-bar::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 16%;
+  right: 16%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(236, 198, 122, 0.75), transparent);
+}
+
+.tw3k-v58-res-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  letter-spacing: 0.2px;
+  white-space: nowrap;
+}
+.tw3k-v58-res-icon {
+  font-size: 14px;
+  filter: drop-shadow(0 1px 2px rgba(0,0,0,0.8));
+}
+.tw3k-v58-res-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: rgba(216, 198, 165, 0.74);
+}
+.tw3k-v58-res-val {
+  font-weight: 700;
+  color: #f6e7c6;
+  font-size: 14px;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.85);
+}
+.tw3k-v58-res-net {
+  font-size: 11px;
+  font-weight: 600;
+  color: #7ee2a8;
+}
+.tw3k-v58-res-net.neg { color: #f87171; }
+.tw3k-v58-res-divider {
+  width: 1px;
+  height: 18px;
+  background: linear-gradient(180deg, transparent, rgba(212, 172, 98, 0.4), transparent);
+}
+
+/* -------------------------------------------------------------------------
+   2. TOP-LEFT FACTION SEAL & 5 GRAND CHAMBER MEDALLIONS
+   ------------------------------------------------------------------------- */
+.tw3k-v58-top-left {
+  position: fixed;
+  top: 10px;
+  left: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tw3k-v58-faction-plate {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 18px 5px 6px;
+  background: linear-gradient(90deg, rgba(19, 14, 11, 0.94) 0%, rgba(28, 20, 15, 0.84) 75%, rgba(28, 20, 15, 0) 100%);
+  border-left: 3px solid #c99a42;
+}
+
+.tw3k-v58-seal-orb {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #b91c1c 0%, #5c0d0d 72%, #240606 100%);
+  border: 2px solid #d9b061;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.7), inset 0 0 8px rgba(255,214,132,0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 21px;
+  font-weight: 800;
+  color: #fef3c7;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+}
+
+.tw3k-v58-faction-meta {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+.tw3k-v58-faction-name {
+  font-size: 16px;
+  font-weight: 800;
+  color: #f7e6c0;
+  letter-spacing: 0.6px;
+  text-shadow: 0 2px 4px rgba(0,0,0,0.9);
+}
+.tw3k-v58-faction-sub {
+  font-size: 11px;
+  color: #cbb892;
+  letter-spacing: 0.4px;
+}
+
+.tw3k-v58-chamber-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.tw3k-v58-chamber-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  background: linear-gradient(180deg, rgba(28, 22, 17, 0.92) 0%, rgba(15, 11, 9, 0.94) 100%);
+  border: 1px solid rgba(209, 169, 92, 0.52);
+  border-radius: 3px;
+  color: #f3e4c3;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease;
+}
+.tw3k-v58-chamber-btn:hover {
+  transform: translateY(-2px);
+  border-color: #f3cd7a;
+  background: linear-gradient(180deg, rgba(64, 34, 24, 0.96) 0%, rgba(28, 16, 12, 0.98) 100%);
+  color: #fff6df;
+}
+.tw3k-v58-chamber-btn .glyph {
+  color: #e4b964;
+  font-size: 13px;
+}
+
+/* -------------------------------------------------------------------------
+   3. TOP-RIGHT TACTICAL MINIMAP SCROLL & UTILITY BAR
+   ------------------------------------------------------------------------- */
+.tw3k-v58-top-right {
+  position: fixed;
+  top: 10px;
+  right: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 7px;
+}
+
+.tw3k-v58-minimap-frame {
+  position: relative;
+  padding: 5px;
+  background: linear-gradient(145deg, rgba(24, 18, 13, 0.94), rgba(14, 11, 8, 0.96));
+  border: 1px solid rgba(212, 172, 98, 0.62);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.68), inset 0 0 12px rgba(212, 172, 98, 0.15);
+  border-radius: 3px;
+}
+
+.tw3k-v58-minimap-title {
+  position: absolute;
+  top: 7px;
+  left: 10px;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #f7e6c0;
+  background: rgba(16, 12, 9, 0.72);
+  padding: 1px 6px;
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+#tw3kV58Minimap {
+  display: block;
+  width: 224px;
+  height: 126px;
+  border: 1px solid rgba(180, 145, 84, 0.35);
+}
+
+.tw3k-v58-util-row {
+  display: flex;
+  gap: 5px;
+}
+.tw3k-v58-util-btn {
+  padding: 4px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e6d6b5;
+  background: rgba(18, 14, 11, 0.88);
+  border: 1px solid rgba(202, 165, 96, 0.42);
+  border-radius: 2px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tw3k-v58-util-btn:hover {
+  border-color: #f4cf81;
+  color: #fff;
+  background: rgba(52, 34, 22, 0.95);
+}
+
+/* -------------------------------------------------------------------------
+   4. BOTTOM-LEFT FACTION LEADER 2K CUTOUT SILHOUETTE & CITY/ARMY CARD
+   ------------------------------------------------------------------------- */
+.tw3k-v58-leader-corner {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 390px;
+  height: 300px;
+  display: flex;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.tw3k-v58-leader-inkbg {
+  position: absolute;
+  left: -18px;
+  bottom: -10px;
+  width: 410px;
+  height: 168px;
+  background: linear-gradient(90deg, rgba(14, 11, 9, 0.96) 0%, rgba(20, 16, 13, 0.88) 72%, rgba(20, 16, 13, 0) 100%);
+  -webkit-mask-image: url('../assets/ui/ink_cloud_mask.png');
+  mask-image: url('../assets/ui/ink_cloud_mask.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.tw3k-v58-leader-cutout {
+  position: relative;
+  z-index: 3;
+  height: 286px;
+  width: auto;
+  margin-left: 4px;
+  margin-bottom: -14px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.82)) drop-shadow(0 0 1px rgba(230, 195, 120, 0.45));
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+.tw3k-v58-leader-cutout:hover {
+  transform: translateY(-4px) scale(1.015);
+}
+
+.tw3k-v58-leader-info {
+  position: relative;
+  z-index: 4;
+  margin-left: -24px;
+  margin-bottom: 14px;
+  padding: 8px 14px 8px 16px;
+  min-width: 190px;
+  background: linear-gradient(90deg, rgba(17, 13, 10, 0.92) 0%, rgba(23, 18, 14, 0.82) 85%, transparent 100%);
+  border-left: 2px solid #d4a64e;
+  pointer-events: auto;
+}
+.tw3k-v58-leader-name {
+  font-size: 15px;
+  font-weight: 800;
+  color: #f8e7c2;
+  text-shadow: 0 1px 4px #000;
+}
+.tw3k-v58-leader-title {
+  font-size: 10.5px;
+  color: #d6b672;
+  margin-bottom: 5px;
+}
+.tw3k-v58-leader-statline {
+  font-size: 11px;
+  color: #dfd4be;
+  line-height: 1.4;
+}
+
+/* -------------------------------------------------------------------------
+   5. BOTTOM-CENTER 3-GENERAL x 6 VERTICAL UNIT CARDS RETINUE DOCK
+   ------------------------------------------------------------------------- */
+.tw3k-v58-retinue-wrap {
+  position: fixed;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-48%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 32;
+}
+
+.tw3k-v58-army-tabs {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: -4px;
+  z-index: 5;
+}
+.tw3k-v58-army-tab {
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #d8c7a3;
+  background: rgba(18, 14, 11, 0.86);
+  border: 1px solid rgba(205, 168, 96, 0.38);
+  border-bottom: none;
+  border-radius: 3px 3px 0 0;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.tw3k-v58-army-tab.active,
+.tw3k-v58-army-tab:hover {
+  color: #fff6df;
+  background: linear-gradient(180deg, rgba(64, 38, 22, 0.96), rgba(24, 17, 13, 0.96));
+  border-color: #eab95c;
+}
+
+.tw3k-v58-retinue-dock {
+  position: relative;
+  padding: 16px 34px 12px 34px;
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+}
+
+/* Organic Ink-Cloud Masked Panel behind the 3x6 Retinue Cards */
+.tw3k-v58-retinue-dock::before {
+  content: '';
+  position: absolute;
+  inset: -6px -28px -12px -28px;
+  z-index: -1;
+  background: radial-gradient(ellipse 90% 95% at 50% 72%, rgba(16, 13, 10, 0.95) 0%, rgba(12, 9, 7, 0.92) 72%, rgba(12, 9, 7, 0.72) 100%);
+  -webkit-mask-image: url('../assets/ui/ink_cloud_mask.png');
+  mask-image: url('../assets/ui/ink_cloud_mask.png');
+  -webkit-mask-size: 100% 100%;
+  mask-size: 100% 100%;
+  -webkit-mask-repeat: no-repeat;
+  mask-repeat: no-repeat;
+  pointer-events: none;
+}
+
+.tw3k-v58-retinue-col {
+  display: flex;
+  align-items: flex-end;
+  gap: 5px;
+  padding: 5px 7px;
+  background: linear-gradient(180deg, rgba(28, 22, 17, 0.72) 0%, rgba(13, 10, 8, 0.88) 100%);
+  border: 1px solid rgba(206, 166, 94, 0.34);
+  border-top-width: 2px;
+  border-radius: 3px;
+}
+.tw3k-v58-retinue-col[data-wx="earth"] { border-top-color: #eab308; }
+.tw3k-v58-retinue-col[data-wx="metal"] { border-top-color: #a855f7; }
+.tw3k-v58-retinue-col[data-wx="wood"]  { border-top-color: #22c55e; }
+.tw3k-v58-retinue-col[data-wx="fire"]  { border-top-color: #ef4444; }
+.tw3k-v58-retinue-col[data-wx="water"] { border-top-color: #3b82f6; }
+
+.tw3k-v58-gen-card {
+  position: relative;
+  width: 58px;
+  height: 98px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #2b221a 0%, #110d0a 100%);
+  border: 1px solid rgba(226, 188, 112, 0.65);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.7);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.tw3k-v58-gen-card:hover {
+  transform: translateY(-5px);
+  border-color: #fde08d;
+}
+.tw3k-v58-gen-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top center;
+  display: block;
+}
+.tw3k-v58-gen-wx {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-size: 10px;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.85);
+}
+.tw3k-v58-gen-name {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 2px 2px;
+  font-size: 9px;
+  font-weight: 700;
+  text-align: center;
+  color: #fef3d4;
+  background: linear-gradient(180deg, transparent 0%, rgba(12, 9, 7, 0.92) 40%);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tw3k-v58-units-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.tw3k-v58-unit-card {
+  position: relative;
+  width: 40px;
+  height: 86px;
+  border-radius: 2px;
+  overflow: hidden;
+  background: #1b1612;
+  border: 1px solid rgba(196, 164, 106, 0.45);
+  box-shadow: 0 3px 8px rgba(0,0,0,0.65);
+  cursor: pointer;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.tw3k-v58-unit-card:hover {
+  transform: translateY(-7px) scale(1.06);
+  z-index: 10;
+  border-color: #f6d37b;
+  box-shadow: 0 8px 18px rgba(0,0,0,0.85);
+}
+.tw3k-v58-unit-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tw3k-v58-unit-count {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 0 3px;
+  font-size: 9px;
+  font-weight: 800;
+  color: #fff8e6;
+  background: rgba(15, 11, 8, 0.84);
+  border-radius: 2px;
+  line-height: 1.3;
+}
+.tw3k-v58-unit-hp {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  bottom: 3px;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.72);
+  border-radius: 1px;
+  overflow: hidden;
+}
+.tw3k-v58-unit-hp-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #22c55e, #86efac);
+}
+
+/* -------------------------------------------------------------------------
+   6. BOTTOM-RIGHT 5-SEASON WATERCOLOR WHEEL & END TURN BRONZE SEAL
+   ------------------------------------------------------------------------- */
+.tw3k-v58-season-corner {
+  position: fixed;
+  right: 16px;
+  bottom: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  z-index: 34;
+}
+
+.tw3k-v58-season-pill {
+  padding: 3px 14px;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #f6e7c5;
+  background: linear-gradient(90deg, transparent 0%, rgba(16, 12, 9, 0.92) 18%, rgba(16, 12, 9, 0.92) 82%, transparent 100%);
+  border-bottom: 1px solid rgba(212, 172, 98, 0.5);
+  text-shadow: 0 1px 3px #000;
+  letter-spacing: 0.4px;
+}
+
+.tw3k-v58-wheel-box {
+  position: relative;
+  width: 176px;
+  height: 176px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.tw3k-v58-wheel-img {
+  width: 176px;
+  height: 176px;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 20px rgba(0, 0, 0, 0.78));
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.tw3k-v58-endturn-btn {
+  position: absolute;
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  border: 2px solid #f0c975;
+  background: radial-gradient(circle at 35% 28%, #c98d34 0%, #7d4c16 58%, #361e09 100%);
+  color: #fff6dc;
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+  animation: tw3kV58PulseGold 3.2s infinite ease-in-out;
+  transition: transform 0.16s ease, filter 0.16s ease;
+}
+.tw3k-v58-endturn-btn:hover {
+  transform: scale(1.08);
+  filter: brightness(1.14);
+}
+.tw3k-v58-endturn-btn:active {
+  transform: scale(0.96);
+}
+.tw3k-v58-endturn-btn .seal-char {
+  font-size: 19px;
+  line-height: 1;
+  color: #fde6a8;
+  margin-bottom: 1px;
+}
+
+/* Ensure Grand Chambers overlay above the v58 HUD */
+#tw3kGrandChamberV55 {
+  z-index: 80 !important;
+}

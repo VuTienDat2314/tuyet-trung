@@ -1,0 +1,47 @@
+/* =========================================================================
+   PHASE 52: 3-GENERAL RETINUE (3x6 = 18 UNITS) & 24 ELITE UNIT TYPES
+   ========================================================================= */
+#tw3kRetinue18Wrap {
+  background: linear-gradient(180deg, #faf6ed 0%, #efe6d4 100%);
+  border: 1px solid #c9b899;
+  border-radius: 6px;
+  padding: 10px;
+  margin-bottom: 10px;
+}
+.v52-retinue-cols {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 8px;
+}
+@media (max-width: 720px) {
+  .v52-retinue-cols { grid-template-columns: 1fr; }
+}
+.v52-retinue-col {
+  background: #fdfaf2;
+  border: 1px solid #d6cbb8;
+  border-radius: 5px;
+  padding: 7px;
+}
+.v52-unit-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  background: #f4eee0;
+  border: 1px solid #dcd0ba;
+  border-radius: 4px;
+  padding: 4px 6px;
+  font-size: 10px;
+}
+.v52-wx-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+}
+.v52-wx-fire  { background: #b91c1c; }
+.v52-wx-wood  { background: #15803d; }
+.v52-wx-water { background: #1d4ed8; }
+.v52-wx-earth { background: #b45309; }
+.v52-wx-metal { background: #6d28d9; }

@@ -1,0 +1,51 @@
+/* =========================================================================
+   PHASE 57: 2K GONGBI & SUMI-E PAINTERLY ART PACK INTEGRATION
+   ========================================================================= */
+.tw3k-art-2k-wrap {
+  position: relative;
+  display: inline-block;
+  overflow: hidden;
+  border-radius: 5px;
+  background: radial-gradient(circle at 50% 35%, #2b231d 0%, #0d0b09 100%);
+  border: 1.5px solid #c8a253;
+}
+.tw3k-art-2k-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center top;
+  display: block;
+}
+.tw3k-art-2k-crest {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 3px;
+  background: rgba(140, 29, 24, 0.92);
+  border: 1px solid #fde68a;
+  color: #fef3c7;
+  font-size: 10px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+}
+.tw3k-unit-card-2k {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 5;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid #a88b52;
+  background: #ebe3d0;
+}
+.tw3k-anc-medallion {
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 5px rgba(0,0,0,0.55));
+}
