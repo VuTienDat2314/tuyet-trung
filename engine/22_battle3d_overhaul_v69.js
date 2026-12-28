@@ -140,7 +140,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
     const cfg = BATTLEFIELDS_4[terrainId];
 
     // If siege battlefield is selected, initialize siege structures automatically
-    if (cfg.isSiege) {
+    if (cfg.isSiege && (!_siegeState || !_siegeState.active)) {
       initSiegeBattle();
     }
 

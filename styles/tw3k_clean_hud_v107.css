@@ -362,7 +362,61 @@ body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV58RetinueWrap {
   max-height: 158px !important;
   transform: none !important;
   bottom: 12px !important;
-  overflow-x: auto !important;
+  overflow-x: hidden !important;
+  display: flex !important;
+  justify-content: center !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-retinue-dock {
+  padding: 8px 6px 6px 6px !important;
+  gap: 6px !important;
+  flex-wrap: nowrap !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-retinue-col {
+  padding: 3px 4px !important;
+  gap: 3px !important;
+  box-sizing: border-box !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-gen-card {
+  width: 44px !important;
+  height: 78px !important;
+  box-sizing: border-box !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-units-row {
+  gap: 2px !important;
+  flex-wrap: nowrap !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-unit-card {
+  width: 31px !important;
+  height: 72px !important;
+  box-sizing: border-box !important;
+}
+
+@media (min-width: 1560px) {
+  body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-retinue-dock {
+    padding: 10px 10px 8px 10px !important;
+    gap: 10px !important;
+  }
+
+  body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-gen-card {
+    width: 54px !important;
+    height: 84px !important;
+  }
+
+  body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-units-row {
+    gap: 3px !important;
+  }
+
+  body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] .tw3k-v58-unit-card {
+    width: 38px !important;
+    height: 78px !important;
+  }
 }
 
 /* Settlement bar sits cleanly between leader plaque & season wheel, hiding army dock */
@@ -451,4 +505,89 @@ body[data-ui-screen="CHIEN_DICH"] #tw3kV61SettlementBar {
   white-space: nowrap !important;
   padding: 5px 11px !important;
   font-size: 11px !important;
+}
+
+/* --- 7. V109 PRE-BATTLE 3-WING BAR & COMPACT 2-LINE BATTLE LOG --- */
+#tw3kV62WingBar.tw3k-v62-wing-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 5px;
+  margin-bottom: 5px;
+  white-space: nowrap;
+  font-size: 10.5px;
+  color: #e6d1a4;
+}
+
+#tw3kV62WingBar.locked-0-micro {
+  opacity: 0.72;
+}
+
+.tw3k-v62-wing-tag {
+  font-weight: 700;
+  color: #d6b672;
+}
+
+.tw3k-v62-wing-sel {
+  background: rgba(24, 18, 13, 0.94);
+  color: #f6e7c6;
+  border: 1px solid rgba(212, 172, 98, 0.45);
+  border-radius: 3px;
+  padding: 2px 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tw3k-v62-wing-swap {
+  background: rgba(45, 32, 22, 0.92);
+  color: #f0dec0;
+  border: 1px solid rgba(212, 172, 98, 0.45);
+  border-radius: 3px;
+  padding: 2px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.tw3k-v62-wing-swap:hover:not(:disabled) {
+  border-color: #fde08d;
+  color: #fff;
+}
+
+.tw3k-v62-wing-sel:disabled,
+.tw3k-v62-wing-swap:disabled,
+#tw3kBattle3DOverlayV62 .tw3k-v62-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.tw3k-v62-lock-badge {
+  color: #fcd34d;
+  font-size: 10.5px;
+  font-weight: 700;
+  margin-left: 4px;
+}
+
+#tw3kV62BattleLog.tw3k-v62-battle-log {
+  position: absolute;
+  top: 102px;
+  left: 16px;
+  max-width: 390px;
+  z-index: 12;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.tw3k-v62-log-line {
+  background: rgba(16, 12, 9, 0.80);
+  border-left: 2px solid #d4a84f;
+  padding: 3px 8px;
+  border-radius: 2px;
+  font-size: 11px;
+  color: #f6e7c6;
+  text-shadow: 0 1px 2px #000;
 }

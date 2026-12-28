@@ -51,6 +51,8 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     uniform sampler2D uAlbedoMap;
     uniform sampler2D uNormalMap;
     uniform sampler2D uSplatMap;
+    uniform sampler2D uBorderTex;
+    uniform float uBorderOpacity;
     uniform float uTime;
     uniform float uSeason;      // 0: Spring, 1: Summer, 2: Autumn, 3: Winter
     uniform float uFogEnabled;
@@ -139,6 +141,11 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       float peakMist = smoothstep(0.72, 0.98, vElev) * 0.18;
       lit = mix(lit, vec3(0.92, 0.90, 0.86), peakMist);
 
+      // Voronoi Nation Borders draped seamlessly over terrain (masked off oceans/rivers)
+      vec4 bCol = texture2D(uBorderTex, vec2(vUv.x, 1.0 - vUv.y));
+      float waterMask = 1.0 - smoothstep(0.18, 0.36, splat.b);
+      lit = mix(lit, bCol.rgb, bCol.a * uBorderOpacity * waterMask);
+
       // Sumi-e Ink-Cloud Fog of War
       if (uFogEnabled > 0.5 && uVisionCount > 0) {
         float vis = 0.0;
@@ -167,6 +174,8 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   let _camera = null;
   let _terrainMesh = null;
   let _terrainUniforms = null;
+  let _borderTex = null;
+  let _borderOpacity = 1.0;
   let _cityMeshes = [];
   let _armyMeshes = [];
   let _cityLabelEls = new Map();
@@ -558,6 +567,45 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
     rebuildLabelElements();
     updateProjectedLabels();
+    updateBorderTexture();
+  }
+
+  function createEmptyBorderTex(THREE) {
+    const data = new Uint8Array([0, 0, 0, 0]);
+    const tex = new THREE.DataTexture(data, 1, 1, THREE.RGBAFormat);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function updateBorderTexture() {
+    if (!_terrainUniforms || typeof window === 'undefined' || !window.THREE) return false;
+    const THREE = window.THREE;
+    if (typeof TW3KLivingMap3DV68 === 'undefined' || typeof TW3KLivingMap3DV68.buildVoronoiBorderCanvas !== 'function') {
+      return false;
+    }
+    const canvas = TW3KLivingMap3DV68.buildVoronoiBorderCanvas(512, 308);
+    if (!canvas) return false;
+    const prev = _borderTex;
+    const nextTex = new THREE.CanvasTexture(canvas);
+    nextTex.flipY = false;
+    nextTex.minFilter = THREE.LinearFilter;
+    nextTex.magFilter = THREE.LinearFilter;
+    nextTex.wrapS = THREE.ClampToEdgeWrapping;
+    nextTex.wrapT = THREE.ClampToEdgeWrapping;
+    nextTex.needsUpdate = true;
+    _borderTex = nextTex;
+    _terrainUniforms.uBorderTex.value = nextTex;
+    _terrainUniforms.uBorderOpacity.value = _borderOpacity;
+    if (prev && typeof prev.dispose === 'function') prev.dispose();
+    return true;
+  }
+
+  function setBorderOpacity(val) {
+    _borderOpacity = Math.max(0, Math.min(1, Number(val) || 0));
+    if (_terrainUniforms && _terrainUniforms.uBorderOpacity) {
+      _terrainUniforms.uBorderOpacity.value = _borderOpacity;
+    }
+    return _borderOpacity;
   }
 
   function updateProjectedLabels() {
@@ -738,6 +786,8 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
         uHeightMap:   { value: heightTex },
         uNormalMap:   { value: normalTex },
         uSplatMap:    { value: splatTex },
+        uBorderTex:   { value: createEmptyBorderTex(THREE) },
+        uBorderOpacity: { value: _borderOpacity },
         uMaxElev:     { value: MAX_ELEV },
         uTime:        { value: 0 },
         uSeason:      { value: getSeasonUniformValue() },
@@ -760,6 +810,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       _webglReady = true;
       _initializing = false;
       syncEntities3D();
+      updateBorderTexture();
       bind3DControls(canvas);
       startLoop();
       return true;
@@ -952,6 +1003,26 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
           return res;
         };
       }
+      if (!Campaign.__v59LoadHooked && typeof Campaign.loadGame === 'function') {
+        Campaign.__v59LoadHooked = true;
+        const origLoad = Campaign.loadGame.bind(Campaign);
+        Campaign.loadGame = function patchedLoadGameV59(...args) {
+          const res = origLoad(...args);
+          syncEntities3D();
+          updateBorderTexture();
+          return res;
+        };
+      }
+    }
+    if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && !TW3KUnifiedSaveFinaleV85.__v59LoadHooked && typeof TW3KUnifiedSaveFinaleV85.loadUnifiedSlot === 'function') {
+      TW3KUnifiedSaveFinaleV85.__v59LoadHooked = true;
+      const origUniLoad = TW3KUnifiedSaveFinaleV85.loadUnifiedSlot.bind(TW3KUnifiedSaveFinaleV85);
+      TW3KUnifiedSaveFinaleV85.loadUnifiedSlot = function patchedUniLoadV59(...args) {
+        const res = origUniLoad(...args);
+        syncEntities3D();
+        updateBorderTexture();
+        return res;
+      };
     }
     return true;
   }
@@ -971,6 +1042,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
         hasFourSeasons: TERRAIN_FS.includes('uSeason'),
         hasWaterShimmer: TERRAIN_FS.includes('splat.b'),
         hasSumiFogOfWar: TERRAIN_FS.includes('uVisionNodes'),
+        hasVoronoiBorders: TERRAIN_FS.includes('uBorderTex'),
       },
       camera: { ..._camState },
       visionNodesCount: computeVisionNodes().length,
@@ -994,6 +1066,8 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     TERRAIN_VS,
     TERRAIN_FS,
     mount,
+    updateBorderTexture,
+    setBorderOpacity,
     syncEntities3D,
     computeVisionNodes,
     getSeasonUniformValue,

@@ -21,6 +21,16 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     { id: 'bat_quai',    name: 'Bát Quái (Ngũ Hành)',  atkMod: 1.08, defMod: 1.12, chargeMod: 1.08, desc: 'Cân bằng công thủ, cộng hưởng 5 hành.' },
   ];
 
+  const STANDING_ORDERS_4 = {
+    hold_firm:     { id: 'hold_firm',     name: 'Thủ Chặt',       defMult: 1.20, spdMult: 0.45, chargeBonus: 1.0,  desc: '+20% phòng thủ, giữ vị trí, chặn kỵ binh.' },
+    flank_charge:  { id: 'flank_charge',  name: 'Đột Kích Cánh',  defMult: 0.96, spdMult: 1.18, chargeBonus: 1.18, desc: '+18% tốc độ & xung phong vòng sườn.' },
+    snipe_general: { id: 'snipe_general', name: 'Bắn Tỉa Tướng',  defMult: 1.00, spdMult: 0.95, chargeBonus: 1.0,  desc: 'Ưu tiên hỏa lực vào chủ tướng / cánh yếu.' },
+    guard_rear:    { id: 'guard_rear',    name: 'Giữ Hậu Quân',   defMult: 1.12, spdMult: 0.72, chargeBonus: 1.0,  desc: 'Bọc hậu chống kỵ binh & giảm tụt sĩ khí dây chuyền.' },
+  };
+
+  const WING_LABELS_VN = { left: 'Tả Dực', center: 'Trung Quân', right: 'Hữu Dực' };
+  const WX_COUNTERS = { metal: 'wood', wood: 'earth', earth: 'water', water: 'fire', fire: 'metal' };
+
   const CAMERA_PRESETS = {
     overview: { x: 0,   y: 56, z: 86, lx: 0, ly: 0, lz: 0 },
     cavalry:  { x: -34, y: 18, z: 32, lx: 6, ly: 2, lz: 0 },
@@ -93,6 +103,77 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
   let _initialEnemyAlive = REGIMENTS_PER_SIDE * SOLDIERS_PER_REGIMENT;
   let _hasEngaged = false;
   let _campaignOutcomeApplied = false;
+  let _wingSlots = ['left', 'center', 'right'];
+  let _wingOrders = { left: 'flank_charge', center: 'hold_firm', right: 'guard_rear' };
+  let _battleLog = [];
+  let _logCooldowns = {};
+  let _wingRouted = { player: new Set(), enemy: new Set() };
+  let _siegeTickAccum = 0;
+
+  function pushBattleLog(key, msg) {
+    const last = _logCooldowns[key];
+    if (last !== undefined && (_simTime - last) < 4.0) return;
+    _logCooldowns[key] = _simTime;
+    _battleLog.push(msg);
+    if (_battleLog.length > 2) _battleLog = _battleLog.slice(-2);
+    if (typeof document !== 'undefined') {
+      const logEl = document.getElementById('tw3kV62BattleLog');
+      if (logEl) {
+        logEl.innerHTML = _battleLog.map((line) => `<div class="tw3k-v62-log-line">${line}</div>`).join('');
+      }
+    }
+  }
+
+  function getActiveBattlefieldId() {
+    if (typeof TW3KBattle3DOverhaulV69 !== 'undefined' && typeof TW3KBattle3DOverhaulV69.getBattlefield === 'function') {
+      return TW3KBattle3DOverhaulV69.getBattlefield()?.id || 'northern_snow';
+    }
+    return 'northern_snow';
+  }
+
+  function getBattleElevation(x, z, bfId) {
+    if (bfId === 'central_plains') return Math.max(0, Math.sin(x * 0.04) * 0.5);
+    if (bfId === 'mountain_ambush') return (Math.abs(x) > 20 ? 2.4 : 0.3) + (z > 10 ? 0.9 : 0);
+    if (bfId === 'siege_fortress') return z >= -8 ? 2.2 : 0.0;
+    return (z > 16 ? 1.5 : 0) + (x < -22 ? 1.2 : 0);
+  }
+
+  function isInBattleForest(x, z, bfId) {
+    if (bfId === 'central_plains' || bfId === 'siege_fortress') return false;
+    return Math.abs(x) > 20 && Math.abs(z) < 22;
+  }
+
+  function swapWings(wingA, wingB) {
+    if (_phase !== 'deploy') return { ok: false, reason: 'LOCKED_0_MICRO' };
+    const order = ['left', 'center', 'right'];
+    const iA = order.indexOf(wingA);
+    const iB = order.indexOf(wingB);
+    if (iA < 0 || iB < 0 || iA === iB) return { ok: false, reason: 'invalid_wings' };
+    const tmpSlot = _wingSlots[iA];
+    _wingSlots[iA] = _wingSlots[iB];
+    _wingSlots[iB] = tmpSlot;
+    const tmpOrd = _wingOrders[wingA];
+    _wingOrders[wingA] = _wingOrders[wingB];
+    _wingOrders[wingB] = tmpOrd;
+    buildArmies(_formationId);
+    syncHud();
+    return { ok: true, wingSlots: [..._wingSlots], wingOrders: { ..._wingOrders } };
+  }
+
+  function setWingOrder(wing, orderId) {
+    if (_phase !== 'deploy') return { ok: false, reason: 'LOCKED_0_MICRO' };
+    if (!['left', 'center', 'right'].includes(wing) || !STANDING_ORDERS_4[orderId]) {
+      return { ok: false, reason: 'invalid_order' };
+    }
+    _wingOrders[wing] = orderId;
+    for (const r of _regiments) {
+      if (r.side === 'player' && r.wing === wing) {
+        r.order = orderId;
+      }
+    }
+    syncHud();
+    return { ok: true, wing, orderId };
+  }
 
   function isEncampStance(st) {
     return st === 'encamp' || st === 'encampment' || st === 'fortify';
@@ -181,16 +262,30 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
       const finalMorale = Math.max(15, initMorale);
 
       for (let i = 0; i < REGIMENTS_PER_SIDE; i++) {
-        const anc = computeDeploymentAnchor(side, i, form);
+        const colIdx = i % 6;
+        const baseWing = colIdx < 2 ? 'left' : (colIdx < 4 ? 'center' : 'right');
+        const wingSlotIdx = baseWing === 'left' ? 0 : (baseWing === 'center' ? 1 : 2);
+        const mappedWing = side === 'player' ? (_wingSlots[wingSlotIdx] || baseWing) : baseWing;
+        const mappedCol = side === 'player'
+          ? ((mappedWing === 'left' ? 0 : (mappedWing === 'center' ? 2 : 4)) + (colIdx % 2))
+          : colIdx;
+        const mappedIdx = Math.floor(i / 6) * 6 + mappedCol;
+        const anc = computeDeploymentAnchor(side, mappedIdx, form);
         const role = roles[i % roles.length];
+        const enemyAiOrd = baseWing === 'center' ? 'hold_firm' : (baseWing === 'left' ? 'flank_charge' : 'guard_rear');
         const reg = {
           id: `${side}_reg_${i}`,
           side,
           index: i,
+          wing: mappedWing,
+          order: side === 'player' ? (_wingOrders[mappedWing] || 'hold_firm') : enemyAiOrd,
+          isCommander: (i === 2 || i === 3),
           role,
           wx: wxList[i % wxList.length],
           x: anc.x,
           z: anc.z,
+          homeX: anc.x,
+          homeZ: anc.z,
           hp: initHp,
           maxHp: 100,
           morale: finalMorale,
@@ -261,13 +356,12 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
   }
 
   function setFormation(formationId) {
+    if (_phase !== 'deploy') return _formationId;
     const valid = FORMATIONS_6.some((f) => f.id === formationId);
     if (!valid) return _formationId;
     _formationId = formationId;
-    if (_phase === 'deploy') {
-      buildArmies(_formationId);
-      syncHud();
-    }
+    buildArmies(_formationId);
+    syncHud();
     return _formationId;
   }
 
@@ -293,6 +387,16 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     if (_regiments.length === 0) buildArmies(_formationId);
     _phase = 'fighting';
     _hasEngaged = true;
+    _wingRouted = { player: new Set(), enemy: new Set() };
+    _siegeTickAccum = 0;
+    _battleLog = [];
+    _logCooldowns = {};
+    pushBattleLog('start', '⚔ Khai chiến! Đội hình đã khóa hoàn toàn (Tự Động).');
+    if (getActiveBattlefieldId() === 'siege_fortress' && typeof TW3KBattle3DOverhaulV69 !== 'undefined') {
+      const sg = TW3KBattle3DOverhaulV69.getSiegeState?.();
+      if (!sg || !sg.active) TW3KBattle3DOverhaulV69.initSiegeBattle?.();
+      pushBattleLog('siege_init', '🏰 Hồi Hồi Pháo bắt đầu nã vào Cổng Thành & Chòi Canh!');
+    }
     syncHud();
     return _phase;
   }
@@ -394,6 +498,28 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     const eRegs = _regiments.filter((r) => r.side === 'enemy' && r.aliveCount > 0 && !r.routed);
 
     if (_phase === 'fighting') {
+      const bfId = getActiveBattlefieldId();
+      const isSiege = bfId === 'siege_fortress';
+      let siegeState = null;
+      if (isSiege && typeof TW3KBattle3DOverhaulV69 !== 'undefined') {
+        siegeState = TW3KBattle3DOverhaulV69.getSiegeState?.();
+        if (!siegeState || !siegeState.active) {
+          siegeState = TW3KBattle3DOverhaulV69.initSiegeBattle?.();
+        }
+        if (siegeState && !siegeState.breached) {
+          _siegeTickAccum += step;
+          if (_siegeTickAccum >= 1.4) {
+            _siegeTickAccum -= 1.4;
+            siegeState = TW3KBattle3DOverhaulV69.stepSiegeTick?.() || siegeState;
+            if (siegeState.breached) {
+              pushBattleLog('siege_breach', '🔥 Cổng Thành đã sập! Bộ binh tràn qua lỗ hổng!');
+            } else {
+              pushBattleLog('siege_fire', `💥 Hồi Hồi Pháo khai hỏa (Tường ${siegeState.wallHP}/${siegeState.maxWallHP} · Cổng ${siegeState.gateHP}/${siegeState.maxGateHP}).`);
+            }
+          }
+        }
+      }
+
       if (pRegs.length === 0 || eRegs.length === 0) {
         _phase = 'ended';
         applyBattleOutcomeToCampaign();
@@ -402,27 +528,127 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
         for (const r of _regiments) {
           if (r.aliveCount <= 0 || r.routed) continue;
           const foes = r.side === 'player' ? eRegs : pRegs;
+          const ord = STANDING_ORDERS_4[r.order] || STANDING_ORDERS_4.hold_firm;
+
+          // Target selection driven by Standing Order
           let nearest = foes[0];
           let minD = 9999;
-          for (const f of foes) {
-            const d = Math.hypot(f.x - r.x, f.z - r.z);
-            if (d < minD) { minD = d; nearest = f; }
+          if (r.order === 'snipe_general') {
+            const cmdFoes = foes.filter((f) => f.isCommander && f.aliveCount > 0 && !f.routed);
+            const pool = cmdFoes.length ? cmdFoes : [...foes].sort((a, b) => a.hp - b.hp);
+            nearest = pool[0];
+            minD = nearest ? Math.hypot(nearest.x - r.x, nearest.z - r.z) : 9999;
+          } else if (r.order === 'guard_rear') {
+            const cavFoes = foes.filter((f) => f.role === 'cavalry' && f.aliveCount > 0 && !f.routed);
+            const pool = cavFoes.length ? cavFoes : foes;
+            for (const f of pool) {
+              const d = Math.hypot(f.x - r.x, f.z - r.z);
+              if (d < minD) { minD = d; nearest = f; }
+            }
+          } else {
+            for (const f of foes) {
+              const d = Math.hypot(f.x - r.x, f.z - r.z);
+              if (d < minD) { minD = d; nearest = f; }
+            }
           }
           if (!nearest) continue;
-          const moveSpd = r.role === 'cavalry' ? 7.2 : (r.role === 'archer' ? 2.4 : 4.1);
-          const engageDist = r.role === 'archer' ? 22.0 : 5.5;
+
+          const attElev = getBattleElevation(r.x, r.z, bfId);
+          const defElev = getBattleElevation(nearest.x, nearest.z, bfId);
+          const highGround = attElev > defElev + 0.8;
+          const defInForest = isInBattleForest(nearest.x, nearest.z, bfId);
+
+          const baseSpd = r.role === 'cavalry' ? 7.2 : (r.role === 'archer' ? 2.4 : 4.1);
+          const moveSpd = baseSpd * ord.spdMult;
+          const baseEngage = r.role === 'archer' ? 22.0 : 5.5;
+          const engageDist = (r.role === 'archer' && highGround) ? baseEngage * 1.2 : baseEngage;
+
+          // Siege arrow tower fire if attackers advance before breach
+          if (isSiege && r.side === 'player' && siegeState && !siegeState.breached && r.z > -12) {
+            const towerDmg = Math.max(0, (siegeState.arrowTowers || 0) * 2.2) * step;
+            if (towerDmg > 0) {
+              r.hp = Math.max(0, r.hp - towerDmg);
+              r.aliveCount = Math.ceil((r.hp / r.maxHp) * SOLDIERS_PER_REGIMENT);
+              pushBattleLog('tower_fire', '🏹 Chòi canh bắn tên xối xả vào quân tiến sớm dưới chân thành!');
+              if (r.aliveCount <= 0) { r.routed = true; continue; }
+            }
+          }
+
           if (minD > engageDist) {
-            r.x += ((nearest.x - r.x) / minD) * moveSpd * step;
-            r.z += ((nearest.z - r.z) / minD) * moveSpd * step;
+            let tx = nearest.x;
+            let tz = nearest.z;
+            if (r.order === 'flank_charge' && minD > 16) {
+              tx += (r.wing === 'left' ? -10 : (r.wing === 'right' ? 10 : 0));
+            }
+            if (isSiege && r.side === 'player' && siegeState && siegeState.breached && r.z < -4 && Math.abs(r.x) > 10) {
+              // Funnel infantry through central breached gatehouse
+              tx = 0;
+              tz = -2;
+            }
+            const td = Math.max(0.01, Math.hypot(tx - r.x, tz - r.z));
+            r.x += ((tx - r.x) / td) * moveSpd * step;
+            r.z += ((tz - r.z) / td) * moveSpd * step;
+            if (isSiege && r.side === 'player' && siegeState && !siegeState.breached && r.role !== 'archer' && r.z > -8) {
+              r.z = -8;
+            }
           } else {
-            const atk = (r.side === 'player' ? formObj.atkMod : 1.0) * (r.role === 'cavalry' ? 1.25 : 1.0);
-            const def = (nearest.side === 'player' ? formObj.defMod : 1.0) * (nearest.defMult || 1.0);
-            const dmg = (14.5 * atk / def) * step;
+            const defOrd = STANDING_ORDERS_4[nearest.order] || STANDING_ORDERS_4.hold_firm;
+            const antiCavWall = r.role === 'cavalry' && (nearest.role === 'halberd' || nearest.order === 'hold_firm');
+            let atk = (r.side === 'player' ? formObj.atkMod : 1.0) * (r.role === 'cavalry' ? (antiCavWall ? 1.0 : 1.25 * ord.chargeBonus) : 1.0);
+            if (r.order === 'snipe_general' && nearest.isCommander) atk *= 1.15;
+            if (r.order === 'guard_rear' && nearest.role === 'cavalry') atk *= 1.20;
+            if (highGround) {
+              atk *= 1.20;
+              pushBattleLog(`hg_${r.side}`, `⛰ ${r.side === 'player' ? 'Quân ta' : 'Quân địch'} chiếm đồi cao (+20% sát thương / tầm bắn).`);
+            }
+            if (defInForest && (r.role === 'archer' || r.role === 'cavalry')) {
+              atk *= 0.75;
+              pushBattleLog(`for_${nearest.side}`, '🌲 Rừng rậm che chắn (-25% sát thương tên bắn & kỵ binh).');
+            }
+            if (WX_COUNTERS[r.wx] === nearest.wx) {
+              atk *= 1.15;
+            }
+            const def = (nearest.side === 'player' ? formObj.defMod : 1.0) * (nearest.defMult || 1.0) * defOrd.defMult;
+            const dmg = (14.5 * atk / Math.max(0.3, def)) * step;
             nearest.hp = Math.max(0, nearest.hp - dmg);
             nearest.morale = Math.max(0, nearest.morale - dmg * 0.72);
             nearest.aliveCount = Math.ceil((nearest.hp / nearest.maxHp) * SOLDIERS_PER_REGIMENT);
+
+            // Halberd / Hold-firm reflects x1.6 damage against charging cavalry
+            if (antiCavWall) {
+              const reflectDmg = (9.5 * 1.6) * step;
+              r.hp = Math.max(0, r.hp - reflectDmg);
+              r.morale = Math.max(0, r.morale - reflectDmg * 0.55);
+              r.aliveCount = Math.ceil((r.hp / r.maxHp) * SOLDIERS_PER_REGIMENT);
+              pushBattleLog(`pike_${nearest.side}`, '🛡 Tường giáo / Thủ chặt chặn kỵ binh (phản đòn ×1,6)!');
+              if (r.morale <= 8 || r.aliveCount <= 0) r.routed = true;
+            }
+
+            const wasRouted = nearest.routed;
             if (nearest.morale <= 8 || nearest.aliveCount <= 0) {
               nearest.routed = true;
+            }
+
+            // Chain Rout when a commander falls OR an entire wing collapses
+            if (!wasRouted && nearest.routed) {
+              const sameSideAll = _regiments.filter((u) => u.side === nearest.side && !u.routed && u.aliveCount > 0);
+              const wingLeft = sameSideAll.some((u) => u.wing === nearest.wing);
+              const newlyCollapsedWing = !wingLeft && !_wingRouted[nearest.side].has(nearest.wing);
+              if (newlyCollapsedWing) _wingRouted[nearest.side].add(nearest.wing);
+
+              if (nearest.isCommander || newlyCollapsedWing) {
+                const hasRearGuard = sameSideAll.some((u) => u.order === 'guard_rear' && Math.hypot(u.x - nearest.x, u.z - nearest.z) <= 30);
+                const shock = hasRearGuard ? 10 : 22;
+                let chained = 0;
+                for (const ally of sameSideAll) {
+                  if (Math.hypot(ally.x - nearest.x, ally.z - nearest.z) <= 28) {
+                    ally.morale = Math.max(0, ally.morale - shock);
+                    if (ally.morale <= 8) { ally.routed = true; chained++; }
+                  }
+                }
+                const cause = nearest.isCommander ? 'Chủ tướng gục ngã' : `Cánh ${WING_LABELS_VN[nearest.wing] || nearest.wing} vỡ trận`;
+                pushBattleLog(`rout_${nearest.side}`, `⚠ ${cause}! Sĩ khí đồng minh quanh đó -${shock}${chained ? ` (${chained} đội vỡ trận dây chuyền)` : ''}!`);
+              }
             }
           }
         }
@@ -563,9 +789,13 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     const formBtns = FORMATIONS_6.map((f) =>
       `<button type="button" class="tw3k-v62-btn ${f.id === _formationId ? 'active' : ''}" data-v62-form="${f.id}" title="${f.desc}">${f.name}</button>`
     ).join('');
+    const orderOpts = (cur) => Object.values(STANDING_ORDERS_4).map((o) =>
+      `<option value="${o.id}" ${o.id === cur ? 'selected' : ''}>${o.name}</option>`
+    ).join('');
 
     return `
       <canvas id="tw3kBattle3DCanvas"></canvas>
+      <div id="tw3kV62BattleLog" class="tw3k-v62-battle-log" aria-live="polite"></div>
       <div class="tw3k-v62-hud-top">
         <div style="font-weight:800;font-size:15px;color:#f8e6be">⚔ CHIẾN TRƯỜNG 3D TỰ ĐỘNG (1.080 TINH BINH · TỰ ĐỘNG HOÀN TOÀN)</div>
         <div class="tw3k-v62-bop-wrap">
@@ -582,8 +812,18 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
         <button type="button" class="tw3k-v62-btn" data-v62-close="1">✕ Trở Về Bản Đồ</button>
       </div>
       <div class="tw3k-v62-hud-bottom">
-        <div>
-          <div style="font-size:11px;color:#d6b672;margin-bottom:5px;font-weight:700">6 ĐỘI HÌNH TIỀN CHIẾN (CHỌN TRƯỚC KHI KHAI CHIẾN)</div>
+        <div style="min-width:0;flex:1;">
+          <div id="tw3kV62WingBar" class="tw3k-v62-wing-bar">
+            <span class="tw3k-v62-wing-tag">Tả:</span>
+            <select class="tw3k-v62-wing-sel" data-v62-wing-order="left">${orderOpts(_wingOrders.left)}</select>
+            <span class="tw3k-v62-wing-tag">Trung:</span>
+            <select class="tw3k-v62-wing-sel" data-v62-wing-order="center">${orderOpts(_wingOrders.center)}</select>
+            <span class="tw3k-v62-wing-tag">Hữu:</span>
+            <select class="tw3k-v62-wing-sel" data-v62-wing-order="right">${orderOpts(_wingOrders.right)}</select>
+            <button type="button" class="tw3k-v62-wing-swap" data-v62-swap="left,right">⇄ Tả↔Hữu</button>
+            <button type="button" class="tw3k-v62-wing-swap" data-v62-swap="left,center">⇄ Tả↔Trung</button>
+            <span id="tw3kV62LockBadge" class="tw3k-v62-lock-badge"></span>
+          </div>
           <div class="tw3k-v62-formation-bar">${formBtns}</div>
         </div>
         <div style="display:flex;align-items:center;gap:5px;flex-wrap:nowrap;white-space:nowrap;flex-shrink:0;">
@@ -613,6 +853,23 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     if (eEl) eEl.textContent = String(t.enemyAlive);
     if (bEl && bEl.style) bEl.style.width = `${t.balancePct}%`;
     if (phEl) phEl.textContent = t.phase === 'deploy' ? 'Dàn Trận Tiền Chiến' : (t.phase === 'fighting' ? `Đang Giao Chiến (${t.speed}×)` : 'Trận Chiến Kết Thúc');
+    const locked = t.phase !== 'deploy';
+    if (typeof document !== 'undefined') {
+      const bar = document.getElementById('tw3kV62WingBar');
+      if (bar) bar.classList.toggle('locked-0-micro', locked);
+      const badge = document.getElementById('tw3kV62LockBadge');
+      if (badge) badge.textContent = locked ? '🔒 Đã Khóa Đội Hình (Tự Động)' : '';
+      const ov = document.getElementById('tw3kBattle3DOverlayV62');
+      if (ov && typeof ov.querySelectorAll === 'function') {
+        ov.querySelectorAll('[data-v62-form], [data-v62-swap], [data-v62-wing-order]').forEach((ctrl) => {
+          ctrl.disabled = locked;
+        });
+        ov.querySelectorAll('[data-v62-wing-order]').forEach((sel) => {
+          const w = sel.getAttribute('data-v62-wing-order');
+          if (w && _wingOrders[w] && sel.value !== _wingOrders[w]) sel.value = _wingOrders[w];
+        });
+      }
+    }
   }
 
   function openArena(opts = null) {
@@ -680,6 +937,15 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
       if (sb) { setSpeed(parseInt(sb.getAttribute('data-v62-spd'), 10) || 1); return; }
       const cb = e.target.closest && e.target.closest('[data-v62-cam]');
       if (cb) { setCameraPreset(cb.getAttribute('data-v62-cam')); return; }
+      const sw = e.target.closest && e.target.closest('[data-v62-swap]');
+      if (sw) {
+        const [wA, wB] = (sw.getAttribute('data-v62-swap') || '').split(',');
+        swapWings(wA, wB);
+      }
+    });
+    el.addEventListener('change', (e) => {
+      const sel = e.target && e.target.closest ? e.target.closest('[data-v62-wing-order]') : null;
+      if (sel) setWingOrder(sel.getAttribute('data-v62-wing-order'), sel.value);
     });
   }
 
@@ -716,6 +982,7 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     version: '62.0',
     MICRO_ALLOWED,
     FORMATIONS_6,
+    STANDING_ORDERS_4,
     CAMERA_PRESETS,
     BATTLE_BG,
     mount,
@@ -725,11 +992,14 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     closeArena,
     buildArmies,
     setFormation,
+    swapWings,
+    setWingOrder,
     setSpeed,
     setCameraPreset,
     startBattle,
     stepSimulation,
     applyBattleOutcomeToCampaign,
+    getBattleLog: () => [..._battleLog],
     getTelemetry,
     getRegiments: () => _regiments,
     getArrows: () => _arrows,

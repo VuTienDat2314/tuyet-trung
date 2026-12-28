@@ -18,16 +18,18 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   };
 
   const FACTION_BORDER_COLORS = {
-    BL: 0xdc2626,
-    BM: 0x2563eb,
-    LD: 0xd97706,
-    TS: 0x0d9488,
-    DV: 0x7c3aed,
-    TT: 0x16a34a,
-    ND: 0xdb2777,
-    BH: 0x475569,
-    DN: 0xb45309,
-    HS: 0x0284c7
+    BL: 0xb8382c, // chu sa
+    BM: 0x355c8a, // chàm cổ
+    LD: 0xc49238, // hoàng thổ
+    TS: 0x347a6c, // tùng lục
+    WD: 0x4b788e, // thanh lam cổ
+    VD: 0xa66232, // đồng xỉn
+    DV: 0x73497d, // tử đàn
+    TT: 0x4b7a48, // lục ngọc cổ
+    ND: 0x9e4b64, // yên chi
+    BH: 0x7d858c, // thiết xám
+    DN: 0xb35f30, // son đất nung
+    HS: 0x3d7d8a  // bích thủy
   };
 
   const state = {
@@ -53,6 +55,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   let _borderGroup = null;
   let _siegeGroup = null;
   let _treeCanopyMesh = null;
+  let _syncingV68 = false;
 
   function _seededRand(seed) {
     let s = seed % 2147483647;
@@ -177,8 +180,10 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
       return {
         cityId: c.id,
         owner: c.owner || 'BL',
-        color: FACTION_BORDER_COLORS[c.owner] || 0xd1d5db,
-        points
+        color: FACTION_BORDER_COLORS[c.owner] || 0xf3e8d0,
+        radius,
+        center: { x: pos.x, y: pos.y + 0.25, z: pos.z },
+        points: points.map(p => ({ x: p.x, y: pos.y + 0.75, z: p.z }))
       };
     });
     return state.borderRings;
@@ -313,17 +318,14 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     _forestGroup.add(trunks, canopies);
     _rootGroup.add(_forestGroup);
 
-    // C. 3D Faction Territory Borders
+    // C. Voronoi Borders are now rendered directly inside the 3D terrain fragment shader
+    // (keep _borderGroup empty so no circular TubeGeometry/LineLoop rings overlap)
     _borderGroup = new THREE.Group();
     _borderGroup.visible = state.layers.borders;
-    for (const ring of state.borderRings) {
-      const pts = ring.points.map(p => new THREE.Vector3(p.x, p.y, p.z));
-      const geo = new THREE.BufferGeometry().setFromPoints(pts);
-      const mat = new THREE.LineBasicMaterial({ color: ring.color, transparent: true, opacity: 0.85 });
-      const loop = new THREE.LineLoop(geo, mat);
-      _borderGroup.add(loop);
-    }
     _rootGroup.add(_borderGroup);
+    if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.updateBorderTexture === 'function') {
+      TW3KMap3DV59.updateBorderTexture();
+    }
 
     // D. Siege Fire & Rising Smoke Columns
     _siegeGroup = new THREE.Group();
@@ -371,6 +373,9 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     if (_citadelGroup) _citadelGroup.visible = state.layers.citadels;
     if (_forestGroup) _forestGroup.visible = state.layers.forests;
     if (_borderGroup) _borderGroup.visible = state.layers.borders;
+    if (layerName === 'borders' && typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.setBorderOpacity === 'function') {
+      TW3KMap3DV59.setBorderOpacity(state.layers.borders ? 1.0 : 0.0);
+    }
     if (_siegeGroup) _siegeGroup.visible = state.layers.siegeVfx;
     renderLayersBar();
     return state.layers[layerName];
@@ -399,35 +404,227 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     });
   }
 
-  function refreshAll() {
-    buildCitadelSpecs();
-    if (!state.forestInstances.length) buildForestSpecs();
+  function buildVoronoiBorderCanvas(width = 512, height = 308) {
+    if (typeof document === 'undefined' || typeof document.createElement !== 'function') return null;
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext && canvas.getContext('2d');
+    if (!ctx || typeof ctx.createImageData !== 'function') return canvas;
+
+    const img = ctx.createImageData(width, height);
+    const data = img.data;
+    const cities = (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities)) ? Campaign.cities : [];
+    if (!cities.length) {
+      ctx.putImageData(img, 0, 0);
+      return canvas;
+    }
+
+    const fw = (typeof FIELD_W !== 'undefined' && FIELD_W > 0) ? FIELD_W : 1100;
+    const fh = (typeof FIELD_H !== 'undefined' && FIELD_H > 0) ? FIELD_H : 640;
+
+    const facIds = [];
+    const facIndex = {};
+    const facRgb = [];
+    const nodes = cities.map((c) => {
+      const fid = c.owner || 'BL';
+      if (facIndex[fid] === undefined) {
+        facIndex[fid] = facIds.length;
+        facIds.push(fid);
+        const hex = FACTION_BORDER_COLORS[fid] ?? 0x8f826a;
+        facRgb.push([(hex >> 16) & 255, (hex >> 8) & 255, hex & 255]);
+      }
+      return {
+        x: c.x || 0,
+        y: c.y || 0,
+        fac: facIndex[fid],
+        weight: c.isCapital ? 0.90 : 1.0
+      };
+    });
+
+    const n = width * height;
+    const ownerGrid = new Int16Array(n);
+    ownerGrid.fill(-1);
+    const maxR2 = 215 * 215;
+
+    const padX0 = width * 0.045;
+    const padX1 = width * 0.955;
+    const padY0 = height * 0.055;
+    const padY1 = height * 0.945;
+
+    for (let py = 0; py < height; py++) {
+      const ny = py / height;
+      const my = ((py + 0.5) / height) * fh;
+      const rowOff = py * width;
+      for (let px = 0; px < width; px++) {
+        if (px < padX0 || px > padX1 || py < padY0 || py > padY1) continue;
+        const nx = px / width;
+        if (nx > 0.88 && ny > 0.22) continue;
+        const mx = ((px + 0.5) / width) * fw;
+        let bestD2 = maxR2;
+        let bestFac = -1;
+        for (let k = 0; k < nodes.length; k++) {
+          const nd = nodes[k];
+          const dx = mx - nd.x;
+          const dy = my - nd.y;
+          const rawD2 = dx * dx + dy * dy;
+          if (rawD2 > maxR2) continue;
+          const wD2 = rawD2 * nd.weight * nd.weight;
+          if (wD2 < bestD2) {
+            bestD2 = wD2;
+            bestFac = nd.fac;
+          }
+        }
+        ownerGrid[rowOff + px] = bestFac;
+      }
+    }
+
+    const MAX_DIST = 9;
+    const dist = new Uint8Array(n);
+    dist.fill(255);
+    const q = new Int32Array(n);
+    let qHead = 0;
+    let qTail = 0;
+
+    for (let py = 1; py < height - 1; py++) {
+      const rowOff = py * width;
+      for (let px = 1; px < width - 1; px++) {
+        const idx = rowOff + px;
+        const o = ownerGrid[idx];
+        if (o < 0) continue;
+        if (
+          ownerGrid[idx - 1] !== o ||
+          ownerGrid[idx + 1] !== o ||
+          ownerGrid[idx - width] !== o ||
+          ownerGrid[idx + width] !== o
+        ) {
+          dist[idx] = 0;
+          q[qTail++] = idx;
+        }
+      }
+    }
+
+    while (qHead < qTail) {
+      const idx = q[qHead++];
+      const d = dist[idx];
+      if (d >= MAX_DIST) continue;
+      const o = ownerGrid[idx];
+      const px = idx % width;
+      const py = (idx - px) / width;
+      const nextD = d + 1;
+      if (px > 0) {
+        const ni = idx - 1;
+        if (ownerGrid[ni] === o && dist[ni] > nextD) { dist[ni] = nextD; q[qTail++] = ni; }
+      }
+      if (px < width - 1) {
+        const ni = idx + 1;
+        if (ownerGrid[ni] === o && dist[ni] > nextD) { dist[ni] = nextD; q[qTail++] = ni; }
+      }
+      if (py > 0) {
+        const ni = idx - width;
+        if (ownerGrid[ni] === o && dist[ni] > nextD) { dist[ni] = nextD; q[qTail++] = ni; }
+      }
+      if (py < height - 1) {
+        const ni = idx + width;
+        if (ownerGrid[ni] === o && dist[ni] > nextD) { dist[ni] = nextD; q[qTail++] = ni; }
+      }
+    }
+
+    for (let i = 0; i < n; i++) {
+      const o = ownerGrid[i];
+      if (o < 0) continue;
+      const d = dist[i];
+      if (d > MAX_DIST) continue;
+      const p = i * 4;
+      const rgb = facRgb[o];
+      if (d <= 0) {
+        data[p] = 24;
+        data[p + 1] = 18;
+        data[p + 2] = 14;
+        data[p + 3] = 210;
+      } else if (d <= 2) {
+        data[p] = rgb[0];
+        data[p + 1] = rgb[1];
+        data[p + 2] = rgb[2];
+        data[p + 3] = 225;
+      } else {
+        const t = 1 - (d - 2) / 7;
+        data[p] = rgb[0];
+        data[p + 1] = rgb[1];
+        data[p + 2] = rgb[2];
+        data[p + 3] = Math.round(32 * Math.max(0, t));
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    return canvas;
+  }
+
+  function refreshBorders() {
     buildBorderSpecs();
-    syncSeasonFoliage();
-    rebuildThreeSceneLayers();
-    renderLayersBar();
-    return getState();
+    if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.updateBorderTexture === 'function') {
+      TW3KMap3DV59.updateBorderTexture();
+    }
+    return state.borderRings;
+  }
+
+  function refreshAll() {
+    if (_syncingV68) return getState();
+    _syncingV68 = true;
+    try {
+      buildCitadelSpecs();
+      if (!state.forestInstances.length) buildForestSpecs();
+      buildBorderSpecs();
+      syncSeasonFoliage();
+      rebuildThreeSceneLayers();
+      renderLayersBar();
+      return getState();
+    } finally {
+      _syncingV68 = false;
+    }
   }
 
   function hookCampaign() {
-    if (typeof Campaign === 'undefined') return;
-    if (!Campaign.__v68Hooked) {
-      Campaign.__v68Hooked = true;
-      if (typeof Campaign.endTurn === 'function') {
-        const origEnd = Campaign.endTurn.bind(Campaign);
-        Campaign.endTurn = function patchedEndTurnV68(...args) {
-          const res = origEnd(...args);
+    if (typeof Campaign !== 'undefined') {
+      if (!Campaign.__v68Hooked) {
+        Campaign.__v68Hooked = true;
+        if (typeof Campaign.endTurn === 'function') {
+          const origEnd = Campaign.endTurn.bind(Campaign);
+          Campaign.endTurn = function patchedEndTurnV68(...args) {
+            const res = origEnd(...args);
+            refreshAll();
+            return res;
+          };
+        }
+      }
+      if (!Campaign.__v68StartHooked && typeof Campaign.startNewCampaign === 'function') {
+        Campaign.__v68StartHooked = true;
+        const origStart = Campaign.startNewCampaign.bind(Campaign);
+        Campaign.startNewCampaign = function patchedStartNewCampaignV68(...args) {
+          const res = origStart(...args);
           refreshAll();
           return res;
         };
       }
+      if (!Campaign.__v68BattleHooked && typeof Campaign.applyBattleOutcome === 'function') {
+        Campaign.__v68BattleHooked = true;
+        const origOutcome = Campaign.applyBattleOutcome.bind(Campaign);
+        Campaign.applyBattleOutcome = function patchedApplyOutcomeV68(...args) {
+          const res = origOutcome(...args);
+          refreshBorders();
+          return res;
+        };
+      }
     }
-    if (!Campaign.__v68StartHooked && typeof Campaign.startNewCampaign === 'function') {
-      Campaign.__v68StartHooked = true;
-      const origStart = Campaign.startNewCampaign.bind(Campaign);
-      Campaign.startNewCampaign = function patchedStartNewCampaignV68(...args) {
-        const res = origStart(...args);
-        refreshAll();
+    if (typeof TW3KMap3DV59 !== 'undefined' && !TW3KMap3DV59.__v68SyncHooked && typeof TW3KMap3DV59.syncEntities3D === 'function') {
+      TW3KMap3DV59.__v68SyncHooked = true;
+      const origSync3D = TW3KMap3DV59.syncEntities3D.bind(TW3KMap3DV59);
+      TW3KMap3DV59.syncEntities3D = function patchedSyncEntitiesV68(...args) {
+        const res = origSync3D(...args);
+        if (!_syncingV68) {
+          _syncingV68 = true;
+          try { refreshBorders(); } finally { _syncingV68 = false; }
+        }
         return res;
       };
     }
@@ -467,6 +664,8 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     TREE_COUNT,
     SEASON_FOLIAGE_PALETTES,
     FACTION_BORDER_COLORS,
+    buildVoronoiBorderCanvas,
+    refreshBorders,
     mount,
     refreshAll,
     syncSeasonFoliage,

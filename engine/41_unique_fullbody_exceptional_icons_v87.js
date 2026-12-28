@@ -129,13 +129,45 @@ const TW3KUniqueFullBodyExceptionalV87 = (() => {
         if (variant === 'full' && ALL_UNIQUE_FULLBODY_V87[genId]) {
           return './' + ALL_UNIQUE_FULLBODY_V87[genId];
         }
+        if (genId === 'tu_kieu_tre') {
+          return './assets/portraits/tu_kieu_bust.webp';
+        }
         return prevGetPortrait(genId, variant);
       };
+      if (typeof TW3KArtPackV57.renderPortraitHtml === 'function' && !TW3KArtPackV57.__v87RenderWrapped) {
+        const prevRenderPortrait = TW3KArtPackV57.renderPortraitHtml.bind(TW3KArtPackV57);
+        TW3KArtPackV57.renderPortraitHtml = function patchedRenderPortraitV87(genId, size = 56, variant = 'bust') {
+          const html = prevRenderPortrait(genId, size, variant);
+          if (genId === 'tu_kieu_tre' && typeof html === 'string') {
+            return html.replace(
+              '<img ',
+              '<img onerror="this.onerror=null;this.src=\'./assets/portraits/tu_kieu_bust.webp\';" '
+            ).replace(
+              'style="filter:',
+              'style="object-fit:cover;object-position:top center;filter:'
+            );
+          }
+          return html;
+        };
+        TW3KArtPackV57.__v87RenderWrapped = true;
+      }
       _patchedV57 = true;
     }
-    if (typeof TW3KArtExpansionV67 !== 'undefined' && TW3KArtExpansionV67.HERO_PORTRAITS_V67) {
-      // Ensure young Xu Xiao resolves to his dedicated full-body rather than elderly tu_kieu
-      TW3KArtExpansionV67.HERO_PORTRAITS_V67.tu_kieu_tre = 'tu_kieu_tre';
+    if (typeof TW3KArtExpansionV67 !== 'undefined') {
+      if (TW3KArtExpansionV67.HERO_PORTRAITS_V67) {
+        // Keep bust fallback pointing to existing tu_kieu_bust.webp; full variant still uses tu_kieu_tre_full.webp
+        TW3KArtExpansionV67.HERO_PORTRAITS_V67.tu_kieu_tre = 'tu_kieu';
+      }
+      if (typeof TW3KArtExpansionV67.getHeroPortraitPath === 'function' && !TW3KArtExpansionV67.__v87Wrapped) {
+        const prevHeroPath = TW3KArtExpansionV67.getHeroPortraitPath.bind(TW3KArtExpansionV67);
+        TW3KArtExpansionV67.getHeroPortraitPath = function patchedHeroPathV87(genId, variant = 'bust') {
+          if (genId === 'tu_kieu_tre') {
+            return variant === 'full' ? './' + ALL_UNIQUE_FULLBODY_V87.tu_kieu_tre : './assets/portraits/tu_kieu_bust.webp';
+          }
+          return prevHeroPath(genId, variant);
+        };
+        TW3KArtExpansionV67.__v87Wrapped = true;
+      }
     }
   }
 

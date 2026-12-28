@@ -40,15 +40,37 @@ const TW3KChambersV55 = (function createFiveChambers() {
   }
 
   function evaluateQuickDealV55(targetFaction, dealType) {
+    const pf = Campaign.playerFaction || 'BL';
     const diploMap = Campaign.diplo || {};
-    const rel = typeof diploMap[targetFaction] === 'number' ? diploMap[targetFaction]
-      : (typeof diploMap[targetFaction]?.relation === 'number' ? diploMap[targetFaction].relation : 0);
+    const rawDiplo = diploMap[targetFaction];
+    const status = typeof rawDiplo === 'string'
+      ? rawDiplo
+      : (rawDiplo && typeof rawDiplo.status === 'string' ? rawDiplo.status : 'neutral');
+    const relMap = { ally: 45, peace: 15, truce: 0, neutral: 0, war: -45 };
+    const rel = typeof rawDiplo === 'number'
+      ? rawDiplo
+      : (typeof rawDiplo?.relation === 'number' ? rawDiplo.relation : (relMap[status] ?? 0));
+    const isTrading = Array.isArray(Campaign.tradePartners) && Campaign.tradePartners.includes(targetFaction);
+    const cities = Array.isArray(Campaign.cities) ? Campaign.cities : [];
+    const myCities = cities.filter(c => c.owner === pf).length;
+    const theirCities = cities.filter(c => c.owner === targetFaction).length;
+    const strengthDelta = Math.max(-15, Math.min(18, (myCities - theirCities) * 4));
+    const tradeBonus = (isTrading && status !== 'war') ? 8 : 0;
     const trust = typeof Campaign.trustworthiness === 'number' ? Campaign.trustworthiness : 60;
-    const base = { trade: 12, peace: -8, alliance: -18, tribute: -25 }[dealType] ?? 0;
-    const score = Math.max(-50, Math.min(50, Math.round(base + rel * 0.45 + (trust - 50) * 0.35)));
+    let base = 0;
+    if (dealType === 'trade') base = status === 'war' ? -30 : 8;
+    else if (dealType === 'peace') base = status === 'war' ? 6 : -10;
+    else if (dealType === 'ally' || dealType === 'alliance') base = status === 'war' ? -35 : -14;
+    else if (dealType === 'war') base = 50;
+    else if (dealType === 'tribute') base = -25;
+    let score = Math.round(base + rel * 0.6 + strengthDelta + tradeBonus + (trust - 50) * 0.25);
+    if (status === 'war' && dealType === 'trade') score = Math.min(score, -10);
+    score = Math.max(-60, Math.min(60, score));
     return {
       targetFaction,
       dealType,
+      status,
+      isTrading,
       score,
       willAccept: score >= 0,
       label: score >= 15 ? 'Chấp Thuận Ngay' : (score >= 0 ? 'Có Thể Thương Lượng' : 'Cự Tuyệt'),
@@ -172,32 +194,63 @@ const TW3KChambersV55 = (function createFiveChambers() {
 
   function _renderDiplomacyChamber() {
     const pf = Campaign.playerFaction || 'BL';
-    const rivals = Object.values(FACTIONS || {}).filter(f => f && f.id !== pf);
+    const pfInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[pf]) ? FACTIONS[pf] : null;
+    const sealText = `${(pfInfo?.shortName || pfInfo?.name || pf).toUpperCase()} QUỐC ẤN`;
+    const activeCities = Array.isArray(Campaign.cities) ? Campaign.cities : [];
+    const activeArmies = Array.isArray(Campaign.armies) ? Campaign.armies : [];
+    const rivals = Object.values(FACTIONS || {}).filter(f =>
+      f && f.id !== pf && (
+        activeCities.some(c => c.owner === f.id) ||
+        activeArmies.some(a => a.faction === f.id)
+      )
+    );
+    const statusBadges = {
+      war: { text: '⚔ Đang Giao Chiến', cls: 'bg-red-100 text-red-800 border-red-300' },
+      ally: { text: '🤝 Đồng Minh', cls: 'bg-emerald-100 text-emerald-800 border-emerald-300' },
+      peace: { text: '🕊 Hòa Bình', cls: 'bg-sky-100 text-sky-800 border-sky-300' },
+      truce: { text: '🕊 Hòa Bình / Trung Lập', cls: 'bg-amber-50 text-amber-900 border-amber-300' },
+      neutral: { text: '🕊 Hòa Bình / Trung Lập', cls: 'bg-stone-100 text-stone-700 border-stone-300' },
+    };
     return `<div class="max-w-5xl mx-auto v55-paper-card space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#d6cbb8]">
         <div>
-          <div class="text-sm font-extrabold text-[#7c1d1d]">📜 ĐẠI ĐIỆN NGOẠI GIAO QUICK-DEAL & ẤN TRIỆN SON</div>
-          <div class="text-[11px] text-stone-600">Đánh giá tức thì khả năng chấp thuận hiệp ước theo điểm Tín Nhiệm & Quan Hệ.</div>
+          <div class="text-sm font-extrabold text-[#7c1d1d]">📜 ĐẠI ĐIỆN NGOẠI GIAO &amp; ẤN TRIỆN SON</div>
+          <div class="text-[11px] text-stone-600">Đánh giá tức thì khả năng chấp thuận hiệp ước theo trạng thái chiến tranh, tương quan thành trì và tín nghĩa.</div>
         </div>
-        <div class="v55-seal-stamp">BẮC LƯƠNG QUỐC ẤN</div>
+        <div class="v55-seal-stamp">${sealText}</div>
       </div>
       ${state.lastDealMsg ? `<div class="bg-emerald-50 border border-emerald-300 text-emerald-900 rounded px-3 py-1.5 text-xs font-bold">${state.lastDealMsg}</div>` : ''}
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        ${rivals.slice(0, 8).map(f => {
-          const ev = evaluateQuickDealV55(f.id, 'trade');
-          const pct = Math.round(((ev.score + 50) / 100) * 100);
+        ${rivals.map(f => {
+          const stRaw = Campaign.diplo?.[f.id] || 'neutral';
+          const status = typeof stRaw === 'string' ? stRaw : (stRaw.status || 'neutral');
+          const isWar = status === 'war';
+          const isAlly = status === 'ally';
+          const isTrading = Array.isArray(Campaign.tradePartners) && Campaign.tradePartners.includes(f.id);
+          const badge = statusBadges[status] || statusBadges.neutral;
+          const ev = evaluateQuickDealV55(f.id, isWar ? 'peace' : 'trade');
+          const pct = Math.max(4, Math.min(96, Math.round(((ev.score + 60) / 120) * 100)));
+          const cityCount = activeCities.filter(c => c.owner === f.id).length;
           return `<div class="bg-[#f5efe2] border border-[#cbbda3] rounded-md p-2.5 space-y-1.5">
-            <div class="flex items-center justify-between">
-              <span class="font-extrabold text-xs text-stone-900">${f.name}</span>
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-extrabold text-xs text-stone-900">${f.name} <span class="font-normal text-[10px] text-stone-500">(${cityCount} thành)</span></span>
               <span class="text-[10px] font-bold px-1.5 py-0.5 rounded ${ev.willAccept ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'}">${ev.label} (${ev.score > 0 ? '+' : ''}${ev.score})</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1">
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded border ${badge.cls}">${badge.text}</span>
+              ${isTrading && !isWar ? '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded border bg-emerald-50 text-emerald-800 border-emerald-300">🪙 Đang Thông Thương</span>' : ''}
             </div>
             <div class="v55-balance-track"><div class="v55-balance-needle" style="left:${pct}%"></div></div>
             <div class="flex flex-wrap gap-1 pt-1">
-              <button type="button" data-v55-deal="${f.id}|trade" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#8c1d18] text-amber-50">Đóng Ấn Thông Thương</button>
-              <button type="button" data-v55-deal="${f.id}|peace" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#1c1917] text-amber-100">Đề Nghị Hòa Ước</button>
+              ${isWar
+                ? `<button type="button" disabled class="text-[10px] font-bold px-2 py-0.5 rounded bg-stone-300 text-stone-500 cursor-not-allowed">🔒 Thông Thương</button>
+                   <button type="button" data-v55-deal="${f.id}|peace" class="text-[10px] font-bold px-2 py-0.5 rounded bg-[#1c1917] text-amber-100">Đề Nghị Hòa Ước</button>`
+                : `<button type="button" data-v55-deal="${f.id}|trade" ${isTrading ? 'disabled' : ''} class="text-[10px] font-bold px-2 py-0.5 rounded ${isTrading ? 'bg-emerald-100 text-emerald-800 cursor-not-allowed' : 'bg-[#8c1d18] text-amber-50'}">${isTrading ? '✓ Đang Thông Thương' : 'Đóng Ấn Thông Thương'}</button>
+                   <button type="button" data-v55-deal="${f.id}|ally" ${isAlly ? 'disabled' : ''} class="text-[10px] font-bold px-2 py-0.5 rounded ${isAlly ? 'bg-emerald-700 text-white cursor-not-allowed' : 'bg-[#1c1917] text-amber-100'}">${isAlly ? '✓ Đã Kết Minh' : 'Kết Minh'}</button>
+                   <button type="button" data-v55-deal="${f.id}|war" class="text-[10px] font-bold px-2 py-0.5 rounded bg-red-800 text-amber-50">Tuyên Chiến</button>`}
             </div>
           </div>`;
-        }).join('')}
+        }).join('') || '<div class="text-xs text-stone-500 italic col-span-2">Hiện chưa có thế lực đối lập nào trên bản đồ.</div>'}
       </div>
     </div>`;
   }
@@ -320,8 +373,51 @@ const TW3KChambersV55 = (function createFiveChambers() {
     el.querySelectorAll('[data-v55-deal]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [fac, type] = btn.dataset.v55Deal.split('|');
+        const fName = FACTIONS[fac]?.name || fac;
+        if (!Campaign.diplo) Campaign.diplo = {};
+        if (!Array.isArray(Campaign.tradePartners)) Campaign.tradePartners = [];
+        if (type === 'war') {
+          Campaign.diplo[fac] = 'war';
+          Campaign.tradePartners = Campaign.tradePartners.filter(id => id !== fac);
+          if (Array.isArray(Campaign.perTurnDeals)) {
+            Campaign.perTurnDeals = Campaign.perTurnDeals.filter(d => d.partnerId !== fac);
+          }
+          if (typeof Campaign.log === 'function') Campaign.log(`TUYÊN CHIẾN! Đã gửi hịch tuyên chiến tới ${fName}.`, 'bm');
+          if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
+          state.lastDealMsg = `Đã phát hịch tuyên chiến với ${fName}!`;
+          render();
+          return;
+        }
         const ev = evaluateQuickDealV55(fac, type);
-        state.lastDealMsg = `Đã đóng Ấn Triện gửi ${FACTIONS[fac]?.name || fac}: ${ev.label} (Điểm đánh giá: ${ev.score > 0 ? '+' : ''}${ev.score}).`;
+        if (!ev.willAccept) {
+          state.lastDealMsg = `${fName} cự tuyệt đề nghị (${ev.label}, điểm: ${ev.score > 0 ? '+' : ''}${ev.score}).`;
+          render();
+          return;
+        }
+        const treaty = type === 'alliance' ? 'ally' : type;
+        let done = false;
+        if (typeof Campaign.executeQuickDeal === 'function') {
+          done = Boolean(Campaign.executeQuickDeal({ targetId: fac, treaty }));
+        }
+        if (!done) {
+          if (treaty === 'trade' && ev.status !== 'war') {
+            if (!Campaign.tradePartners.includes(fac)) Campaign.tradePartners.push(fac);
+            if (typeof Campaign.log === 'function') Campaign.log(`Thông Thương với ${fName} thành công!`, 'bl');
+            done = true;
+          } else if (treaty === 'peace') {
+            Campaign.diplo[fac] = 'truce';
+            if (typeof Campaign.log === 'function') Campaign.log(`Ký Hòa Ước ngừng chiến với ${fName} thành công!`, 'bl');
+            done = true;
+          } else if (treaty === 'ally' && ev.status !== 'war') {
+            Campaign.diplo[fac] = 'ally';
+            if (typeof Campaign.log === 'function') Campaign.log(`Ký Liên Minh Quân Sự với ${fName} thành công!`, 'bl');
+            done = true;
+          }
+          if (done && typeof Campaign.renderAll === 'function') Campaign.renderAll();
+        }
+        state.lastDealMsg = done
+          ? `Đã đóng Ấn Triện ký kết với ${fName}: ${ev.label} (Điểm: ${ev.score > 0 ? '+' : ''}${ev.score}).`
+          : `Không thể ký kết với ${fName} lúc này (Điểm: ${ev.score > 0 ? '+' : ''}${ev.score}).`;
         render();
       });
     });

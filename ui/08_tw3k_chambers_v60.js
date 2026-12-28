@@ -120,22 +120,28 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
     _petalsAnimId = 0;
   }
 
+  const BRANCH_LABELS_VN = { wood: 'Mộc', fire: 'Hỏa', earth: 'Thổ', metal: 'Kim', water: 'Thủy' };
+
   function getBranchLayout40() {
-    const reformsObj = (typeof REFORMS_40_V53 !== 'undefined') ? REFORMS_40_V53 : {};
-    const list = Object.values(reformsObj);
+    const list = (typeof PLUM_REFORMS_40 !== 'undefined' && Array.isArray(PLUM_REFORMS_40))
+      ? PLUM_REFORMS_40
+      : [];
     const branches = ['wood', 'fire', 'earth', 'metal', 'water'];
     const nodes = [];
     branches.forEach((br) => {
       const brReforms = list.filter((r) => (r.wx || r.branch) === br).slice(0, 8);
       const coords = BRANCH_COORDS[br];
       for (let i = 0; i < 8; i++) {
-        const r = brReforms[i] || { id: `${br}_r${i + 1}`, name: `Cải Cách ${br.toUpperCase()} #${i + 1}`, wx: br, desc: 'Gia tăng quốc lực Ngũ Hành.' };
+        const labelVn = BRANCH_LABELS_VN[br] || 'Thổ';
+        const r = brReforms[i] || { id: `${br}_r${i + 1}`, name: `Cải Cách ${labelVn} #${i + 1}`, wx: br, cost: 1, desc: 'Gia tăng quốc lực Ngũ Hành.' };
         nodes.push({
           id: r.id,
           name: r.name,
           branch: br,
           desc: r.desc || r.effectText || 'Hiệu lực toàn triều đình.',
-          tier: i + 1,
+          cost: r.cost || 1,
+          prereq: r.prereq || null,
+          tier: r.tier || (i + 1),
           xPct: coords[i][0],
           yPct: coords[i][1],
         });
@@ -236,37 +242,69 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
 
   function renderReformsV60() {
     _activeMode = 'reforms';
+    if (typeof Campaign !== 'undefined' && typeof Campaign.ensureReformsV53 === 'function') {
+      Campaign.ensureReformsV53();
+    }
     const nodes = getBranchLayout40();
-    const unlockedSet = new Set(
-      (typeof CivicReformsV53 !== 'undefined' && typeof CivicReformsV53.getUnlockedReforms === 'function')
-        ? CivicReformsV53.getUnlockedReforms()
-        : []
-    );
+    const unlockedList = (typeof Campaign !== 'undefined' && Array.isArray(Campaign.unlockedReformsV53))
+      ? Campaign.unlockedReformsV53
+      : ((typeof CivicReformsV53 !== 'undefined' && typeof CivicReformsV53.getUnlockedReforms === 'function')
+          ? CivicReformsV53.getUnlockedReforms()
+          : []);
+    const unlockedSet = new Set(unlockedList);
+    const reformPts = (typeof Campaign !== 'undefined' && Number.isFinite(Campaign.reformPointsV53))
+      ? Campaign.reformPointsV53
+      : 0;
     if (!_selectedReformId && nodes.length > 0) _selectedReformId = nodes[0].id;
     const sel = nodes.find((n) => n.id === _selectedReformId) || nodes[0];
     const isUnlocked = unlockedSet.has(sel.id);
+    const selCanUnlock = !isUnlocked && typeof Campaign !== 'undefined' && typeof Campaign.canUnlockPlumReformV53 === 'function'
+      ? Campaign.canUnlockPlumReformV53(sel.id)
+      : false;
+    const selBranchLabel = BRANCH_LABELS_VN[sel.branch] || 'Thổ';
+    const selCost = sel.cost || 1;
+    const prereqNode = (sel.prereq && !unlockedSet.has(sel.prereq)) ? nodes.find((n) => n.id === sel.prereq) : null;
+    const prereqHtml = prereqNode
+      ? `<div style="font-size:11.5px;color:#eab308;margin-bottom:8px">Cần mở trước: <strong>${prereqNode.name}</strong></div>`
+      : '';
 
     const nodesHtml = nodes.map((n) => {
       const done = unlockedSet.has(n.id);
+      const canUnlock = !done && typeof Campaign !== 'undefined' && typeof Campaign.canUnlockPlumReformV53 === 'function'
+        ? Campaign.canUnlockPlumReformV53(n.id)
+        : false;
+      const stateCls = done ? 'unlocked' : (canUnlock ? 'ready' : 'locked');
+      const selectedStyle = (n.id === sel.id) ? ';outline:2px solid #facc15;outline-offset:2px' : '';
       const wx = WX_META.find((w) => w.key === n.branch) || WX_META[0];
-      return `<button type="button" class="tw3k-v60-plum-node ${done ? 'unlocked' : ''}" data-branch="${n.branch}" data-reform-id="${n.id}" style="left:${n.xPct}%;top:${n.yPct}%" title="${n.name}">${wx.glyph}</button>`;
+      return `<button type="button" class="tw3k-v60-plum-node ${stateCls}" data-branch="${n.branch}" data-reform-id="${n.id}" style="left:${n.xPct}%;top:${n.yPct}%${selectedStyle}" title="${n.name} (${n.cost || 1} điểm)">${wx.glyph}</button>`;
     }).join('');
+
+    const btnBg = isUnlocked ? '#14532d' : (selCanUnlock ? '#9b1c1c' : '#44403c');
+    const btnExtraStyle = (!isUnlocked && !selCanUnlock) ? ';opacity:0.65;cursor:not-allowed' : '';
+    const btnDisabled = (isUnlocked || !selCanUnlock) ? 'disabled' : '';
+    const btnLabel = isUnlocked
+      ? '✓ Đã Ban Hành'
+      : (selCanUnlock ? `🌸 Ban Hành Cải Cách (${selCost} điểm)` : '🔒 Chưa Đủ Điều Kiện / Điểm');
 
     return `
       <div class="tw3k-v60-overlay" id="tw3kV60ReformsOverlay">
         <div class="tw3k-v60-topbar">
           <div class="tw3k-v60-title">🌸 ĐIỆN CẢI CÁCH — CÂY MAI HOA THƯ PHÁP (40 NÚT NGŨ HÀNH)</div>
-          <button type="button" class="tw3k-v60-close-btn" data-v60-close="1">✕ Trở Về Bản Đồ</button>
+          <div style="display:flex;align-items:center;gap:12px">
+            <span style="padding:4px 12px;border-radius:999px;background:rgba(217,176,97,0.18);border:1px solid #d9b061;color:#fde68a;font-size:12.5px;white-space:nowrap">Điểm Cải Cách: <strong>${reformPts}</strong></span>
+            <button type="button" class="tw3k-v60-close-btn" data-v60-close="1">✕ Trở Về Bản Đồ</button>
+          </div>
         </div>
         <div class="tw3k-v60-reforms-stage">
           <canvas id="tw3kV60PetalsCanvas"></canvas>
           <div class="tw3k-v60-plum-nodes" id="tw3kV60PlumNodes">${nodesHtml}</div>
           <div class="tw3k-v60-reform-card" id="tw3kV60ReformCard">
-            <div style="font-size:11px;color:#d9b061;font-weight:700;text-transform:uppercase">Nhánh ${sel.branch.toUpperCase()} • Bậc ${sel.tier}</div>
+            <div style="font-size:11px;color:#d9b061;font-weight:700;text-transform:uppercase">Nhánh ${selBranchLabel} • Bậc ${sel.tier} • Chi phí: ${selCost} điểm</div>
             <div style="font-size:17px;font-weight:800;color:#fff4d8;margin:4px 0">${sel.name}</div>
-            <div style="font-size:12.5px;color:#dfd2ba;line-height:1.45;margin-bottom:10px">${sel.desc}</div>
-            <button type="button" class="tw3k-v60-close-btn" data-enact-reform="${sel.id}" style="background:${isUnlocked ? '#14532d' : '#9b1c1c'}">
-              ${isUnlocked ? '✓ Đã Ban Hành' : '🌸 Ban Hành Cải Cách'}
+            <div style="font-size:12.5px;color:#dfd2ba;line-height:1.45;margin-bottom:8px">${sel.desc}</div>
+            ${prereqHtml}
+            <button type="button" class="tw3k-v60-close-btn" data-enact-reform="${sel.id}" ${btnDisabled} style="background:${btnBg}${btnExtraStyle}">
+              ${btnLabel}
             </button>
           </div>
         </div>
@@ -327,8 +365,15 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
       const enactBtn = e.target.closest && e.target.closest('[data-enact-reform]');
       if (enactBtn) {
         const rid = enactBtn.getAttribute('data-enact-reform');
-        if (typeof CivicReformsV53 !== 'undefined' && typeof CivicReformsV53.unlockReform === 'function') {
-          CivicReformsV53.unlockReform(rid);
+        let ok = false;
+        if (typeof Campaign !== 'undefined' && typeof Campaign.unlockPlumReformV53 === 'function') {
+          ok = Campaign.unlockPlumReformV53(rid);
+        } else if (typeof CivicReformsV53 !== 'undefined' && typeof CivicReformsV53.unlockReform === 'function') {
+          ok = !!CivicReformsV53.unlockReform(rid);
+        }
+        if (ok) {
+          if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll();
+          if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') TW3KHudV58.sync();
         }
         Campaign.openGrandChamberV55('reforms');
       }
