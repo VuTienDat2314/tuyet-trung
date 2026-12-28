@@ -62,8 +62,15 @@ body[data-ui-screen="CHIEN_DICH"]:not(.tw3k-v59-3d-off) #tw3kV59LabelsLayer .tw3
   pointer-events: auto !important;
 }
 
-/* Campaign labels never leak into Battle Screen */
-body[data-ui-screen="CHIEN_TRUONG"] #tw3kV59LabelsLayer {
+/* Campaign HUD & labels never leak into Battle Screen */
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kHudV58Host,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kHudV58,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV58MapVignette,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV59LabelsLayer,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV61SettlementBar,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV64StanceSupplyBar,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV71AdvisorPanel,
+body[data-ui-screen="CHIEN_TRUONG"] #tw3kV73FactionMechanicBar {
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;

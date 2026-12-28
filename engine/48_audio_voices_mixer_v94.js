@@ -352,10 +352,10 @@ const TW3KAudioMixerV94 = (() => {
   function renderMixerPanelHTML() {
     const st = getMixerState();
     const channels = [
-      { id: 'master', label: 'Tổng (Master)' },
-      { id: 'bgm', label: 'Nhạc Nền (BGM)' },
-      { id: 'voice', label: 'Lồng Tiếng (22 Tướng)' },
-      { id: 'sfx', label: 'Hiệu Ứng (SFX)' }
+      { id: 'master', label: 'Âm Lượng Tổng' },
+      { id: 'bgm', label: 'Nhạc Nền' },
+      { id: 'voice', label: 'Lồng Tiếng' },
+      { id: 'sfx', label: 'Hiệu Ứng Âm Thanh' }
     ];
     const rows = channels.map(ch => {
       const pct = Math.round(st.gains[ch.id] * 100);
@@ -365,7 +365,7 @@ const TW3KAudioMixerV94 = (() => {
     const presetBtns = Object.values(PRESETS).map(p =>
       `<button class="tw3k-preset-btn${st.preset === p.id ? ' active' : ''}" onclick="TW3KAudioMixerV94.applyPreset('${p.id}')">${p.label}</button>`
     ).join('');
-    return `<div id="tw3k-audio-mixer-v94" class="tw3k-mixer-panel"><div class="tw3k-mixer-head">Bộ Trộn Âm Thanh v94 • ${st.duckingActive ? 'Đang giảm nền cho thoại' : 'Ổn định'}</div><div class="tw3k-mixer-presets">${presetBtns}</div>${rows}</div>`;
+    return `<div id="tw3k-audio-mixer-v94" class="tw3k-mixer-panel"><div class="tw3k-mixer-head">Bộ Trộn Âm Thanh • ${st.duckingActive ? 'Đang giảm nền cho thoại' : 'Ổn định'}</div><div class="tw3k-mixer-presets">${presetBtns}</div>${rows}</div>`;
   }
 
   function getTelemetry() {

@@ -2456,8 +2456,10 @@
           general: 'none',
           isCaptainRetinue: true,
           countScale: Number(armMult.toFixed(2)),
-          currentHp: baseHp
+          currentHp: Math.round(baseHp * 0.30),
+          mustering: true
         });
+        army.mustering = true;
         this.log(`CHIÊU MỘ ĐỒN BINH (0 SLOT TƯỚNG): Bổ sung ${spec.name} vào ${army.name} (-${spec.cost} Bạc, bảo trì thấp ${spec.upkeep} Bạc/lượt)!`, 'bl');
         if (typeof SoundFX !== 'undefined' && SoundFX.playUiClick) SoundFX.playUiClick();
         this.renderAll();
@@ -3237,22 +3239,48 @@
 
           const clickedCity = this.cities.find(c => Math.hypot(c.x - x, c.y - y) <= 34);
           if (!clickedCity) return;
-
-          const pf = this.playerFaction;
-          const selArmy = this.armies.find(a => a.id === this.selectedArmyId && a.faction === pf);
-          if (selArmy && !selArmy.moved && selArmy.cityId !== clickedCity.id) {
-            const curCity = this.cities.find(c => c.id === selArmy.cityId);
-            if (curCity && curCity.links.includes(clickedCity.id)) {
-              this.moveArmyTo(selArmy, clickedCity);
-              return;
-            }
-          }
-
-          this.selectedCityId = clickedCity.id;
-          const myHere = this.armies.find(a => a.cityId === clickedCity.id && a.faction === pf);
-          this.selectedArmyId = myHere ? myHere.id : null;
-          this.renderAll();
+          this.interactWithCityById(clickedCity.id);
         });
+      },
+
+      interactWithCityById(cityId) {
+        if (this.finished || !cityId || !Array.isArray(this.cities)) return false;
+        const clickedCity = this.cities.find(c => c.id === cityId);
+        if (!clickedCity) return false;
+
+        const pf = this.playerFaction;
+        const armies = Array.isArray(this.armies) ? this.armies : [];
+        const selArmy = armies.find(a => a.id === this.selectedArmyId && a.faction === pf);
+        const selMovesLeft = selArmy ? ((typeof selArmy.movesLeft === 'number') ? selArmy.movesLeft : (selArmy.moved ? 0 : 1)) : 0;
+        if (selArmy && selMovesLeft > 0 && selArmy.cityId !== clickedCity.id) {
+          const curCity = this.cities.find(c => c.id === selArmy.cityId);
+          if (curCity && Array.isArray(curCity.links) && curCity.links.includes(clickedCity.id)) {
+            this.moveArmyTo(selArmy, clickedCity);
+            if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+              document.body.dataset.armySelected = this.selectedArmyId ? '1' : '0';
+            }
+            if (typeof window !== 'undefined') {
+              window.TW3KHudV58?.sync?.();
+              window.TW3KMap3DV59?.syncEntities3D?.();
+            }
+            return true;
+          }
+        }
+
+        this.selectedCityId = clickedCity.id;
+        const myHere = armies.find(a => a.cityId === clickedCity.id && a.faction === pf);
+        this.selectedArmyId = myHere ? myHere.id : null;
+        this.renderAll();
+
+        if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+          document.body.dataset.armySelected = this.selectedArmyId ? '1' : '0';
+        }
+        if (typeof window !== 'undefined') {
+          window.TW3KHudV58?.sync?.();
+          window.TW3KMap3DV59?.syncEntities3D?.();
+          window.TW3KDiploCivicV61?.selectCity?.(clickedCity.id, true);
+        }
+        return true;
       },
 
       recordChronicle(title, detail) {
@@ -3450,8 +3478,9 @@
           eliteId: reg.id,
           general: 'none',
           gambit: reg.gambit,
-          currentHp: Math.round(base.maxHp * reg.countScale * 0.40),
+          currentHp: Math.round(base.maxHp * reg.countScale * 0.30),
           musteringTurns: initMuster,
+          mustering: true,
           countScale: reg.countScale
         });
         army.mustering = true;
@@ -3866,6 +3895,12 @@
       moveArmyTo(army, targetCity) {
         const pf = this.playerFaction;
         const pName = FACTIONS[pf].shortName;
+        if (typeof army.movesLeft !== 'number') army.movesLeft = army.moved ? 0 : 1;
+        if (army.movesLeft <= 0) {
+          this.log(`${army.name} đã hết lượt di chuyển trong lượt này.`, 'info');
+          this.renderAll();
+          return;
+        }
         const enemyArmy = this.armies.find(a => a.faction !== pf && a.cityId === targetCity.id);
         const friendlyArmy = this.armies.find(a => a.faction === pf && a.cityId === targetCity.id && a.id !== army.id);
 
@@ -3885,16 +3920,28 @@
         }
 
         if (enemyArmy || targetOwner !== pf) {
+          const st = army.stanceV64 || army.stance || 'normal';
+          if (st === 'forced_march') {
+            this.log(`Không thể công thành khi đang ở thế Cấp Hành.`, 'info');
+            this.renderAll();
+            return;
+          }
+          if (st === 'encampment' || st === 'encamp') {
+            this.log(`Không thể công thành khi đang ở thế Hạ Trại.`, 'info');
+            this.renderAll();
+            return;
+          }
           this.openSiegeChoiceModal(army, targetCity, defenderFaction, enemyArmy);
         } else {
           // If this army was besieging a city, lift its siege when moving away
           Object.keys(this.sieges || {}).forEach(cid => {
             if (this.sieges[cid]?.attackerArmyId === army.id) delete this.sieges[cid];
           });
-          army.moved = true;
+          army.movesLeft = Math.max(0, army.movesLeft - 1);
+          army.moved = (army.movesLeft <= 0);
           army.cityId = targetCity.id;
           this.selectedCityId = targetCity.id;
-          this.log(`${army.name} hành quân tới đóng tại ${targetCity.name}.`, 'bl');
+          this.log(`${army.name} hành quân tới đóng tại ${targetCity.name} (còn ${army.movesLeft} bước).`, 'bl');
           this.renderAll();
         }
       },
@@ -3966,6 +4013,9 @@
           </div>
         `;
         btns.innerHTML = `
+          <button type="button" id="siegeBattle3DBtn" class="w-full py-2 px-3 rounded bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold text-left">
+            🔥 Đánh Trực Tiếp 3D — Chiến Trường 3D Tự Động
+          </button>
           <button type="button" id="siegeAssaultBtn" class="w-full py-2 px-3 rounded bg-[#9b1c1c] hover:bg-[#7f1d1d] text-white text-xs font-bold text-left">
             1. Cường Công Ngay — Mở Sa Bàn công thành${blReinf.squads.length ? ` (kèm +${blReinf.squads.length} đạo viện binh)` : ''}
           </button>
@@ -3980,6 +4030,10 @@
           </button>
         `;
         const closeM = () => modal.classList.add('hidden');
+        document.getElementById('siegeBattle3DBtn')?.addEventListener('click', () => {
+          closeM();
+          this.launchCampaignBattle3D(army, targetCity, { enemyArmy, defenderFaction, isAmbush: false });
+        });
         document.getElementById('siegeAssaultBtn').addEventListener('click', () => {
           closeM();
           this.executeAssault(army, targetCity, { nightBattle: false });
@@ -4017,12 +4071,40 @@
           buildPoints: 1,
           equipment: { ram: 0, tower: 0 }
         };
-        army.moved = true;
+        army.movesLeft = Math.max(0, (typeof army.movesLeft === 'number' ? army.movesLeft : 1) - 1);
+        army.moved = (army.movesLeft <= 0);
         this.selectedCityId = targetCity.id;
         SoundFX.playSiegeDrum();
         this.log(`BAO VÂY THÀNH TRÌ! ${army.name} đã phong tỏa chặt ${targetCity.name} (Lượt 1/3) — cắt đứt lương thảo, địch bắt đầu đói khát!`, 'bl');
         this.renderAll();
         return this.sieges[targetCity.id];
+      },
+
+      launchCampaignBattle3D(playerArmy, targetCity, opts = {}) {
+        const pf = this.playerFaction;
+        const enemyArmy = opts.enemyArmy || (this.armies || []).find(a => a.faction !== pf && a.cityId === targetCity?.id) || null;
+        const defenderFaction = opts.defenderFaction || (enemyArmy ? enemyArmy.faction : targetCity?.owner);
+        if (defenderFaction && defenderFaction !== pf && this.diplo[defenderFaction] !== 'war') {
+          this.diplo[defenderFaction] = 'war';
+          if (defenderFaction === 'LD') this.courtTrust = Math.max(0, this.courtTrust - 20);
+        }
+        if (playerArmy) {
+          playerArmy.movesLeft = Math.max(0, (typeof playerArmy.movesLeft === 'number' ? playerArmy.movesLeft : 1) - 1);
+          playerArmy.moved = (playerArmy.movesLeft <= 0);
+        }
+        const api = (typeof window !== 'undefined' && window.TW3KBattle3DV62) ? window.TW3KBattle3DV62 : (typeof TW3KBattle3DV62 !== 'undefined' ? TW3KBattle3DV62 : null);
+        if (!api || typeof api.openArena !== 'function') return false;
+        return api.openArena({
+          playerArmy,
+          enemyArmy,
+          targetCity,
+          isAmbush: Boolean(opts.isAmbush),
+          playerStance: playerArmy?.stanceV64 || playerArmy?.stance || 'normal',
+          enemyStance: enemyArmy?.stanceV64 || enemyArmy?.stance || 'normal',
+          playerFaction: playerArmy?.faction || pf,
+          enemyFaction: defenderFaction,
+          attackerFaction: opts.attackerFaction || playerArmy?.faction || pf
+        });
       },
 
       liftSiege(cityId) {
@@ -4087,7 +4169,8 @@
           this.diplo[defenderFaction] = 'war';
           if (defenderFaction === 'LD') this.courtTrust = Math.max(0, this.courtTrust - 20);
         }
-        army.moved = true;
+        army.movesLeft = Math.max(0, (typeof army.movesLeft === 'number' ? army.movesLeft : 1) - 1);
+        army.moved = (army.movesLeft <= 0);
         const defName = (FACTIONS[defenderFaction] || FACTIONS.BM).shortName;
         const activeSiege = (this.sieges || {})[targetCity.id];
         const starveMult = activeSiege ? Math.max(0.4, 1 - (activeSiege.starvationPct || 0) / 100) : 1.0;
@@ -4587,15 +4670,37 @@
           }
         }
         for (const a of this.armies) {
-          a.moved = false;
+          const st = a.stanceV64 || a.stance || 'normal';
+          a.movesLeft = (st === 'forced_march') ? 2 : ((st === 'encampment' || st === 'encamp') ? 0 : 1);
+          a.moved = (a.movesLeft <= 0);
           const curC = this.cities.find(c => c.id === a.cityId);
-          const postBonus = (a.faction === pf && curC && (curC.postLvl || 1) > 1) ? (curC.postLvl - 1) * 0.08 : 0;
-          const healPct = ((a.faction === pf && a.stance === 'fortify') ? 0.14 : (a.faction === pf && sea.id === 'spring') ? 0.12 : (a.faction !== pf ? 0.08 : 0)) + postBonus;
-          if (healPct > 0) {
-            for (const sq of a.squads) {
-              const maxH = Math.round(UNIT_TYPES[sq.type].maxHp * (sq.countScale || 1));
-              sq.currentHp = Math.min(maxH, Math.round(sq.currentHp + maxH * healPct));
+          if (curC && curC.owner === a.faction) {
+            const tiersV61 = (typeof window !== 'undefined' && window.TW3KDiploCivicV61?.getCityTiers) ? window.TW3KDiploCivicV61.getCityTiers()?.[curC.id] : null;
+            const milTier = tiersV61
+              ? Math.max(0, ((tiersV61.military || 1) - 1) + ((tiersV61.fortress || 1) - 1))
+              : Math.max(0, ((curC.barrackLvl || 1) - 1) + ((curC.wallLvl || 1) - 1));
+            const encampBonus = (st === 'encampment' || st === 'encamp' || st === 'fortify') ? 0.08 : 0;
+            const foodBonus = (a.faction === pf ? (this.food > 0) : true) ? 0.05 : 0;
+            const repRate = 0.12 + milTier * 0.04 + encampBonus + foodBonus;
+            let allFull = true;
+            for (const sq of (a.squads || [])) {
+              const maxH = Math.round((UNIT_TYPES[sq.type]?.maxHp || 1000) * (sq.countScale || 1));
+              sq.currentHp = Math.min(maxH, Math.round((sq.currentHp || 0) + maxH * repRate));
+              if (sq.currentHp >= maxH) {
+                sq.mustering = false;
+                sq.musteringTurns = 0;
+              } else {
+                allFull = false;
+              }
             }
+            if (allFull) a.mustering = false;
+          } else if (curC && curC.owner !== a.faction && sea.id === 'winter' && (a.supplies ?? 100) < 25) {
+            for (const sq of (a.squads || [])) {
+              const maxH = Math.round((UNIT_TYPES[sq.type]?.maxHp || 1000) * (sq.countScale || 1));
+              const floorHp = Math.max(1, Math.round(maxH * 0.10));
+              sq.currentHp = Math.max(floorHp, Math.round((sq.currentHp || maxH) * 0.92));
+            }
+            this.log(`HAO HỤT MÙA ĐÔNG: ${a.name} đóng trên lãnh thổ địch với quân lương thấp (${Math.round(a.supplies ?? 0)}/100), hao hụt -8% quân số!`, 'bm');
           }
         }
 
@@ -4653,11 +4758,11 @@
           if (playerNeighbor) {
             const defArmy = this.armies.find(a => a.faction === pf && a.cityId === playerNeighbor.id);
             if (defArmy) {
-              const isAmbush = defArmy.stance === 'ambush';
-              const isFortify = defArmy.stance === 'fortify';
+              const isAmbush = defArmy.stanceV64 === 'ambush' || defArmy.stance === 'ambush';
+              const isFortify = defArmy.stanceV64 === 'encampment' || defArmy.stanceV64 === 'encamp' || defArmy.stance === 'fortify';
               this.log(
                 isAmbush
-                  ? `PHỤC KÍCH THÀNH CÔNG! ${defArmy.name} bất ngờ tập kích ${activeArmy.name} (${fInfo.shortName}) tại ${playerNeighbor.name}!`
+                  ? `Phục kích thành công! ${defArmy.name} bất ngờ tập kích ${activeArmy.name} (${fInfo.shortName}) tại ${playerNeighbor.name}!`
                   : `BÁO ĐỘNG: ${activeArmy.name} của ${fInfo.shortName} tiến đánh ${playerNeighbor.name}${isFortify ? ' (Quân ta đang Cố Thủ +15% Thủ)' : ''}!`,
                 isAmbush ? 'bl' : 'bm'
               );
@@ -6303,12 +6408,13 @@
           type: unitType,
           general: 'none',
           gambit: unitType === 'heavy_cav' ? 'flank' : 'hold',
-          currentHp: Math.round(base.maxHp * 0.35),
+          currentHp: Math.round(base.maxHp * 0.30),
           musteringTurns: initMuster,
+          mustering: true,
           countScale: 1.0
         });
         army.mustering = true;
-        this.log(`CHIÊU BINH TẬP KẾT: Tuyển 1 đạo ${cost.name} vào ${army.name} (35% quân số ban đầu, tập kết đủ sau ${initMuster} lượt${fastM ? ' — tăng tốc nhờ Hỏa/Chiến Mã' : ''}).`, 'bl');
+        this.log(`CHIÊU BINH TẬP KẾT: Tuyển 1 đạo ${cost.name} vào ${army.name} (30% quân số ban đầu, tập kết đủ sau ${initMuster} lượt${fastM ? ' — tăng tốc nhờ Hỏa/Chiến Mã' : ''}).`, 'bl');
         this.renderAll();
       },
 

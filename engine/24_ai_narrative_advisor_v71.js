@@ -33,7 +33,7 @@ const TW3KAINarrativeAdvisorV71 = (function createTw3kAINarrativeAdvisorV71() {
       archetype: 'Đế Vương Tâm Thuật · Mưu Lược Chia Rẽ',
       traits: { aggression: 58, expansion: 74, diplomacy: 85, treachery: 78, economy: 86, espionage: 90 },
       preferredStance: 'ambush',
-      summary: 'Ưa chuộng cài cắm gián điệp v65, thu phục chư hầu v66 và kiềm chế Bắc Lương bằng chính trị.',
+      summary: 'Ưa chuộng cài cắm gián điệp, thu phục chư hầu và kiềm chế đối thủ bằng chính trị.',
     },
     TS: {
       id: 'TS',
@@ -199,12 +199,12 @@ const TW3KAINarrativeAdvisorV71 = (function createTw3kAINarrativeAdvisorV71() {
   ];
 
   const TUTORIAL_STEPS = [
-    { id: 'step_stance_supply', title: '1. Thế Hành Quân & Quân Lương (v64)', hint: 'Chọn thế Hành Quân / Hạ Trại và theo dõi thanh Quân Lương để tránh hao quân mùa đông.' },
-    { id: 'step_spy_network', title: '2. Cài Cắm Gián Điệp Nằm Vùng (v65)', hint: 'Phái điệp viên sang phe địch tích lũy Mạng Lưới để Đầu Độc Lương Thảo hoặc Mở Cổng Thành.' },
-    { id: 'step_diplomacy', title: '3. Ngoại Giao Đa Điều Khoản (v66)', hint: 'Dùng nút “Tự Cân Bằng (Make This Work)” để ký thương ước, liên minh hoặc thu phục chư hầu.' },
-    { id: 'step_formation_25d', title: '4. Dàn 6 Đội Hình Tiền Chiến 2.5D (v69)', hint: 'Chọn 1 trong 6 đội hình trước trận — quân đội tự động giao chiến hoàn toàn, không cần micro.' },
-    { id: 'step_duel_siege', title: '5. Đấu Tướng Tự Động & Công Thành (v69)', hint: 'Khai mở Romance Auto-Duel để giành +18% sĩ khí và dùng Hồi Hồi Pháo phá cổng thành.' },
-    { id: 'step_narrative', title: '6. Quyết Đoán Cốt Truyện Tuyết Trung (v71)', hint: 'Mỗi lựa chọn trong sự kiện phân nhánh đều mở khóa cờ cốt truyện và thưởng chiến lược lâu dài.' },
+    { id: 'step_stance_supply', title: '1. Thế Hành Quân & Quân Lương', hint: 'Chọn thế Hành Quân / Hạ Trại và theo dõi thanh Quân Lương để tránh hao quân mùa đông.' },
+    { id: 'step_spy_network', title: '2. Cài Cắm Gián Điệp Nằm Vùng', hint: 'Phái điệp viên sang phe địch tích lũy Mạng Lưới để Đầu Độc Lương Thảo hoặc Mở Cổng Thành.' },
+    { id: 'step_diplomacy', title: '3. Ngoại Giao Đa Điều Khoản', hint: 'Dùng nút “Tự Cân Bằng Điều Khoản” để ký thương ước, liên minh hoặc thu phục chư hầu.' },
+    { id: 'step_formation_25d', title: '4. Dàn 6 Đội Hình Tiền Chiến', hint: 'Chọn 1 trong 6 đội hình trước trận — quân đội tự động giao chiến hoàn toàn.' },
+    { id: 'step_duel_siege', title: '5. Đấu Tướng Tự Động & Công Thành', hint: 'Khai mở Đấu Tướng Tự Động để giành +18% sĩ khí và dùng Hồi Hồi Pháo phá cổng thành.' },
+    { id: 'step_narrative', title: '6. Quyết Đoán Cốt Truyện Tuyết Trung', hint: 'Mỗi lựa chọn trong sự kiện phân nhánh đều mở khóa cờ cốt truyện và thưởng chiến lược lâu dài.' },
   ];
 
   let _resolvedEvents = {};
@@ -372,23 +372,36 @@ const TW3KAINarrativeAdvisorV71 = (function createTw3kAINarrativeAdvisorV71() {
 
   function getContextualAdvice() {
     const tips = [];
+    const pf = (typeof Campaign !== 'undefined' && Campaign && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
+    const advisorMap = {
+      BL: { advisorName: 'Lý Nghĩa Sơn', advisorTitle: 'Bắc Lương Đệ Nhất Mưu Sĩ', genId: 'ly_nghia_son', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'Ly Dương / Bắc Mãng' },
+      LD: { advisorName: 'Trương Cự Lộc', advisorTitle: 'Ly Dương Nội Các Thủ Phụ', genId: 'truong_cu_loc', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'Bắc Lương / Tây Sở' },
+      TS: { advisorName: 'Tào Trường Khanh', advisorTitle: 'Tây Sở Thanh Y Nho Thánh', genId: 'tao_truong_khanh', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'Ly Dương / Bắc Mãng' },
+      BM: { advisorName: 'Bắc Mãng Quốc Sư', advisorTitle: 'Bắc Mãng Nam Triều Mưu Chủ', genId: 'tran_chi_bao', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'Bắc Lương / Ly Dương' },
+      WD: { advisorName: 'Hồng Tẩy Tượng', advisorTitle: 'Võ Đang Sơn Chưởng Giáo', genId: 'hong_tay_tuong', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'các thế lực lân cận' },
+      VD: { advisorName: 'Võ Đế Thành Mưu Sĩ', advisorTitle: 'Đông Hải Thành Chủ Thân Tín', genId: 'vuong_tien_chi', portrait: './assets/portraits/ly_nghia_son_bust.webp', rivalHint: 'Ly Dương / Bắc Mãng' },
+    };
+    const meta = advisorMap[pf] || advisorMap.BL;
+    const resolvedPortrait = (typeof TW3KArtPackV57 !== 'undefined' && typeof TW3KArtPackV57.getPortraitPath === 'function')
+      ? TW3KArtPackV57.getPortraitPath(meta.genId, 'bust')
+      : meta.portrait;
     const gold = (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.gold)) ? Campaign.gold : 2500;
     if (gold < 1000) {
-      tips.push('Ngân khố đang cạn (< 1.000 lượng): hãy ký thương ước ở Phủ Ngoại Giao v66 hoặc mở thương điếm.');
+      tips.push('Ngân khố đang cạn (< 1.000 lượng): hãy ký thương ước ở Phủ Ngoại Giao hoặc mở thương điếm.');
     } else {
-      tips.push(`Ngân khố dồi dào (${gold} lượng): thích hợp chiêu mộ tinh binh hoặc phái gián điệp sang Ly Dương / Bắc Mãng.`);
+      tips.push(`Ngân khố dồi dào (${gold} lượng): thích hợp chiêu mộ tinh binh hoặc phái gián điệp sang ${meta.rivalHint}.`);
     }
     const pendingEv = getNextUnresolvedEvent();
     if (pendingEv) {
       tips.push(`Sự kiện cốt truyện đang chờ quyết đoán: “${pendingEv.title}”.`);
     } else {
-      tips.push('Đã hoàn tất toàn bộ 6 sự kiện cốt truyện Tuyết Trung — sẵn sàng tiến tới Xưng Đế Tam Quốc!');
+      tips.push('Đã hoàn tất toàn bộ 6 sự kiện cốt truyện Tuyết Trung — sẵn sàng tiến tới Xưng Đế!');
     }
-    tips.push('Mẹo chiến thuật: Chọn sẵn 1 trong 6 đội hình trước khi Khai Chiến 2.5D và bật Đấu Tướng Tự Động để giành +18% sĩ khí.');
+    tips.push('Mẹo chiến thuật: Chọn sẵn 1 trong 6 đội hình trước khi Khai Chiến và bật Đấu Tướng Tự Động để giành +18% sĩ khí.');
     return {
-      advisorName: 'Lý Nghĩa Sơn',
-      advisorTitle: 'Bắc Lương Đệ Nhất Mưu Sĩ',
-      portrait: './assets/portraits/ly_nghia_son_bust.webp',
+      advisorName: meta.advisorName,
+      advisorTitle: meta.advisorTitle,
+      portrait: resolvedPortrait,
       completedSteps: Object.keys(_completedSteps).length,
       totalSteps: TUTORIAL_STEPS.length,
       tips,

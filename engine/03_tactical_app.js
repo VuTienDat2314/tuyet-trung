@@ -369,6 +369,16 @@
         let uiAccum = 0;
 
         const tick = (now) => {
+          const screen = (typeof document !== 'undefined' && document.body && document.body.dataset)
+            ? document.body.dataset.uiScreen
+            : '';
+          const bv = (typeof document !== 'undefined') ? document.getElementById('battleView') : null;
+          if ((screen && screen !== 'CHIEN_TRUONG') || (bv && bv.classList.contains('hidden'))) {
+            this.lastFrameTime = now;
+            this.rafId = requestAnimationFrame(tick);
+            return;
+          }
+
           const rawDt = Math.min(0.05, (now - this.lastFrameTime) / 1000);
           this.lastFrameTime = now;
 

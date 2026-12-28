@@ -19,12 +19,29 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
   ];
 
   const SLOTS = [
-    { key: 'weapon',    label: 'Thần Binh' },
-    { key: 'armour',    label: 'Chiến Giáp' },
-    { key: 'mount',     label: 'Tuấn Mã' },
-    { key: 'follower',  label: 'Tùy Tùng' },
-    { key: 'accessory', label: 'Tín Vật' },
+    { key: 'weapon',    label: 'Thần Binh',  glyph: '兵', fallbackImg: './assets/ancillaries/relic_wep_bac_luong_dao.webp' },
+    { key: 'armour',    label: 'Chiến Giáp', glyph: '甲', fallbackImg: './assets/ancillaries/relic_arm_bac_luong_bao.webp' },
+    { key: 'mount',     label: 'Tuấn Mã',    glyph: '馬', fallbackImg: './assets/ancillaries/relic_mnt_han_huyet_cau.webp' },
+    { key: 'follower',  label: 'Tùy Tùng',   glyph: '衛', fallbackImg: './assets/ancillaries/relic_fol_ngo_gia_kiem_ty.webp' },
+    { key: 'accessory', label: 'Tín Vật',    glyph: '印', fallbackImg: './assets/ancillaries/relic_acc_bac_luong_ho_phu.webp' },
   ];
+
+  function resolveSafePortraitPath(genId, variant = 'bust') {
+    const fallback = variant === 'full'
+      ? './assets/portraits/xu_fengnian_full.webp'
+      : './assets/portraits/xu_fengnian_bust.webp';
+    let src = (typeof TW3KArtPackV57 !== 'undefined' && typeof TW3KArtPackV57.getPortraitPath === 'function')
+      ? TW3KArtPackV57.getPortraitPath(genId, variant)
+      : fallback;
+    if (!src) return fallback;
+    if (variant !== 'full' && (genId === 'tu_kieu_tre' || /tu_kieu_tre_bust\.webp$/i.test(src))) {
+      return './assets/portraits/tu_kieu_bust.webp';
+    }
+    if (variant !== 'full' && /tu_yen_binh_bust\.webp$/i.test(src)) {
+      return './assets/portraits/tu_yen_binh_full.webp';
+    }
+    return src;
+  }
 
   // Organic 40-Node coordinates (x%, y%) hugging the 5 calligraphic branches of plum_tree_bg_2k.webp
   const BRANCH_COORDS = {
@@ -130,17 +147,23 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
   function renderCharacterV60(genId) {
     _activeMode = 'character';
     stopPetalsCanvas();
-    _selectedGenId = genId || _selectedGenId || 'tu_phuong_nien';
+    const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
     const allGens = (typeof GENERALS !== 'undefined') ? Object.values(GENERALS) : [];
-    const g = (typeof GENERALS !== 'undefined' && GENERALS[_selectedGenId]) ? GENERALS[_selectedGenId] : (allGens[0] || { id: 'tu_phuong_nien', name: 'Từ Phượng Niên', wxClass: 'earth', level: 5 });
+    const ownGens = allGens.filter((c) => c && c.faction === pf);
+    const orderedGens = [...ownGens, ...allGens.filter((c) => c && c.faction !== pf)];
+    const defaultGenId = (ownGens[0] && ownGens[0].id) || (allGens[0] && allGens[0].id) || 'tu_phuong_nien';
+    if (genId) {
+      _selectedGenId = genId;
+    } else if (!_selectedGenId || (typeof GENERALS !== 'undefined' && GENERALS[_selectedGenId] && GENERALS[_selectedGenId].faction && GENERALS[_selectedGenId].faction !== pf && ownGens.length > 0)) {
+      _selectedGenId = defaultGenId;
+    }
+    const g = (typeof GENERALS !== 'undefined' && GENERALS[_selectedGenId]) ? GENERALS[_selectedGenId] : (orderedGens[0] || { id: 'tu_phuong_nien', name: 'Từ Phượng Niên', wxClass: 'earth', level: 5 });
 
-    const fullSrc = (typeof TW3KArtPackV57 !== 'undefined')
-      ? TW3KArtPackV57.getPortraitPath(g.id, 'full')
-      : './assets/portraits/xu_fengnian_full.webp';
+    const fullSrc = resolveSafePortraitPath(g.id, 'full');
 
-    const rosterHtml = allGens.slice(0, 12).map((cand) => {
-      const bSrc = (typeof TW3KArtPackV57 !== 'undefined') ? TW3KArtPackV57.getPortraitPath(cand.id, 'bust') : './assets/portraits/xu_fengnian_bust.webp';
-      return `<div class="tw3k-v60-roster-chip ${cand.id === g.id ? 'active' : ''}" data-v60-gen="${cand.id}" title="${cand.name}"><img src="${bSrc}" alt="${cand.name}" /></div>`;
+    const rosterHtml = orderedGens.slice(0, 12).map((cand) => {
+      const bSrc = resolveSafePortraitPath(cand.id, 'bust');
+      return `<div class="tw3k-v60-roster-chip ${cand.id === g.id ? 'active' : ''}" data-v60-gen="${cand.id}" title="${cand.name}"><img src="${bSrc}" alt="${cand.name}" onerror="this.onerror=null;this.src='./assets/portraits/xu_fengnian_bust.webp';" /></div>`;
     }).join('');
 
     const wxBarsHtml = WX_META.map((w, idx) => {
@@ -154,12 +177,14 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
     }).join('');
 
     const medallionsHtml = SLOTS.map((s) => {
-      const src = (typeof TW3KArtPackV57 !== 'undefined')
+      const rawSrc = (typeof TW3KArtPackV57 !== 'undefined' && typeof TW3KArtPackV57.getAncillarySlotPath === 'function')
         ? TW3KArtPackV57.getAncillarySlotPath(s.key)
-        : `./assets/ancillaries/slot_${s.key}.png`;
+        : '';
+      const src = (rawSrc && !/\/slot_[a-z]+\.png$/i.test(rawSrc)) ? rawSrc : s.fallbackImg;
       return `
         <div class="tw3k-v60-medallion" data-slot="${s.key}" title="${s.label}">
-          <img src="${src}" alt="${s.label}" />
+          <img src="${src}" alt="${s.label}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex';" />
+          <span class="tw3k-v60-medallion-glyph" style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:22px;font-weight:800;color:#f3d285;background:radial-gradient(circle,#3b281c,#19110c);border-radius:50%;">${s.glyph}</span>
           <span class="tw3k-v60-medallion-lbl">${s.label}</span>
         </div>`;
     }).join('');
@@ -189,14 +214,14 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
             <div style="font-size:13px;color:#f6e6c2;font-weight:800;margin-top:4px">NGŨ HÀNH THUỘC TÍNH</div>
             <div class="tw3k-v60-wx-bars">${wxBarsHtml}</div>
             <div style="font-size:12px;color:#cbb892;line-height:1.5;margin-top:6px">
-              <strong>Danh hiệu:</strong> ${g.title || 'Bắc Lương Hào Kiệt'}<br/>
-              <strong>Hệ Ngũ Hành:</strong> ${(g.wxClass || 'earth').toUpperCase()}
+              <strong>Danh hiệu:</strong> ${g.title || 'Danh Tướng Trung Nguyên'}<br/>
+              <strong>Hệ Ngũ Hành:</strong> ${({ earth: 'Thổ', fire: 'Hỏa', metal: 'Kim', wood: 'Mộc', water: 'Thủy' }[g.wxClass] || 'Thổ')}
             </div>
           </div>
 
           <div class="tw3k-v60-hero-arena">
             ${medallionsHtml}
-            <img class="tw3k-v60-hero-full" src="${fullSrc}" alt="${g.name}" />
+            <img class="tw3k-v60-hero-full" src="${fullSrc}" alt="${g.name}" onerror="this.onerror=null;this.src='./assets/portraits/xu_fengnian_full.webp';" />
           </div>
 
           <div class="tw3k-v60-char-right">

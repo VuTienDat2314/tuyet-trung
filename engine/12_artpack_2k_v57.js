@@ -22,7 +22,8 @@ const TW3KArtPackV57 = (function createArtPackV57() {
     tu_vi_hung:           'jiang_ni',
     nam_cung_pho_xa:      'jiang_ni',
     thanh_dieu:           'jiang_ni',
-    tu_kieu_tre:          'cavalry_warlord',
+    tu_kieu:              'tu_kieu',
+    tu_kieu_tre:          'tu_kieu',
     tran_chi_bao:         'cavalry_warlord',
     vien_ta_tong:         'cavalry_warlord',
     tru_loc_son:          'cavalry_warlord',
@@ -63,6 +64,9 @@ const TW3KArtPackV57 = (function createArtPackV57() {
   }
 
   function getPortraitPath(genId, variant = 'bust') {
+    if (genId === 'tu_kieu_tre' && variant === 'full') {
+      return `${PORTRAIT_BASE}tu_kieu_tre_full.webp`;
+    }
     const key = resolvePortraitKey(genId);
     return `${PORTRAIT_BASE}${key}_${variant === 'full' ? 'full' : 'bust'}.webp`;
   }
@@ -73,10 +77,17 @@ const TW3KArtPackV57 = (function createArtPackV57() {
     return `${UNIT_BASE}unit_${wx}.webp`;
   }
 
+  const ANC_SLOT_MAP = {
+    weapon:    'relic_wep_bac_luong_dao.webp',
+    armour:    'relic_arm_bac_luong_bao.webp',
+    mount:     'relic_mnt_han_huyet_cau.webp',
+    follower:  'relic_fol_ngo_gia_kiem_ty.webp',
+    accessory: 'relic_acc_bac_luong_ho_phu.webp',
+  };
+
   function getAncillarySlotPath(slot) {
-    const valid = ['weapon', 'armour', 'mount', 'follower', 'accessory'];
-    const s = valid.includes(slot) ? slot : 'weapon';
-    return `${ANC_BASE}slot_${s}.png`;
+    const file = ANC_SLOT_MAP[slot] || ANC_SLOT_MAP.weapon;
+    return `${ANC_BASE}${file}`;
   }
 
   const UI_TEXTURES = {

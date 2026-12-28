@@ -19,10 +19,12 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
   ];
 
   const RIVALS = [
-    { faction: 'BM', name: 'Bắc Mãng Vương Đình', leaderId: 'thac_bat_bo_tat', leaderName: 'Thác Bạt Bồ Tát', title: 'Bắc Mãng Quân Thần', baseRel: -35 },
+    { faction: 'BL', name: 'Bắc Lương Vương Phủ',  leaderId: 'tu_phuong_nien',   leaderName: 'Từ Phượng Niên',   title: 'Bắc Lương Thế Tử',    baseRel: 10 },
+    { faction: 'BM', name: 'Bắc Mãng Vương Đình',  leaderId: 'thac_bat_bo_tat',  leaderName: 'Thác Bạt Bồ Tát',  title: 'Bắc Mãng Quân Thần',  baseRel: -35 },
     { faction: 'LD', name: 'Ly Dương Hoàng Triều', leaderId: 'tao_truong_khanh', leaderName: 'Tào Trường Khanh', title: 'Triều Đình Đại Thần', baseRel: -10 },
-    { faction: 'XT', name: 'Tây Sở Cố Quốc',       leaderId: 'khuong_ne',        leaderName: 'Khương Nê',        title: 'Tây Sở Công Chúa',    baseRel: 28 },
-    { faction: 'WD', name: 'Vũ Đế Thành',          leaderId: 'vuong_tien_chi',   leaderName: 'Vương Tiên Chi',   title: 'Thiên Hạ Đệ Nhị',     baseRel: 5 },
+    { faction: 'TS', name: 'Tây Sở Phục Quốc',     leaderId: 'khuong_ne',        leaderName: 'Khương Nê',        title: 'Tây Sở Công Chúa',    baseRel: 28 },
+    { faction: 'WD', name: 'Võ Đang Sơn',          leaderId: 'hong_tay_tuong',   leaderName: 'Hồng Tẩy Tượng',   title: 'Võ Đang Chưởng Giáo', baseRel: 15 },
+    { faction: 'VD', name: 'Võ Đế Thành',          leaderId: 'vuong_tien_chi',   leaderName: 'Vương Tiên Chi',   title: 'Thiên Hạ Đệ Nhị',     baseRel: 5 },
   ];
 
   const DEALS = [
@@ -71,19 +73,33 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
     };
   }
 
+  function resolvePlayerDiploMeta() {
+    const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
+    const base = RIVALS.find((r) => r.faction === pf) || RIVALS[0];
+    const stratFac = (typeof TW3KStrategyV64 !== 'undefined' && TW3KStrategyV64.FACTIONS) ? TW3KStrategyV64.FACTIONS[pf] : null;
+    const leaderId = (stratFac && stratFac.leaderId) || base.leaderId || 'tu_phuong_nien';
+    const leaderName = (stratFac && stratFac.leaderName) || (typeof GENERALS !== 'undefined' && GENERALS[leaderId]?.name) || base.leaderName;
+    const factionName = (stratFac && stratFac.name) || (typeof FACTIONS !== 'undefined' && FACTIONS[pf]?.name) || base.name;
+    const shortName = (stratFac && stratFac.shortName) || (typeof FACTIONS !== 'undefined' && FACTIONS[pf]?.name) || factionName;
+    return { pf, leaderId, leaderName, factionName, shortName };
+  }
+
   function renderDiplomacyV61(rivalFaction) {
-    if (rivalFaction) _selectedRival = rivalFaction;
-    const rival = RIVALS.find((r) => r.faction === _selectedRival) || RIVALS[0];
+    const player = resolvePlayerDiploMeta();
+    const availRivals = RIVALS.filter((r) => r.faction !== player.pf);
+    if (rivalFaction && rivalFaction !== player.pf) _selectedRival = rivalFaction;
+    const rival = availRivals.find((r) => r.faction === _selectedRival) || availRivals[0] || RIVALS[0];
+    _selectedRival = rival.faction;
     const evalRes = evaluateQuickDeal(rival.faction, _selectedDeal);
 
     const playerSrc = (typeof TW3KArtPackV57 !== 'undefined')
-      ? TW3KArtPackV57.getPortraitPath('tu_phuong_nien', 'full')
+      ? TW3KArtPackV57.getPortraitPath(player.leaderId, 'full')
       : './assets/portraits/xu_fengnian_full.webp';
     const rivalSrc = (typeof TW3KArtPackV57 !== 'undefined')
       ? TW3KArtPackV57.getPortraitPath(rival.leaderId, 'full')
       : './assets/portraits/tuoba_bodhisattva_full.webp';
 
-    const rivalTabsHtml = RIVALS.map((r) =>
+    const rivalTabsHtml = availRivals.map((r) =>
       `<button type="button" class="tw3k-v61-rival-btn ${r.faction === rival.faction ? 'active' : ''}" data-v61-rival="${r.faction}">${r.name}</button>`
     ).join('');
 
@@ -97,15 +113,15 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
     return `
       <div class="tw3k-v60-overlay" id="tw3kV61DiploOverlay">
         <div class="tw3k-v60-topbar">
-          <div class="tw3k-v60-title">📜 ĐIỆN NGOẠI GIAO — BẮC LƯƠNG ⚔ ${rival.name.toUpperCase()}</div>
+          <div class="tw3k-v60-title">📜 ĐIỆN NGOẠI GIAO — ${player.shortName.toUpperCase()} ⚔ ${rival.name.toUpperCase()}</div>
           <button type="button" class="tw3k-v60-close-btn" data-v61-close="1">✕ Trở Về Bản Đồ</button>
         </div>
         <div class="tw3k-v61-diplo-stage">
           <div class="tw3k-v61-warlord-side">
-            <img class="tw3k-v61-warlord-img" src="${playerSrc}" alt="Từ Phượng Niên" />
+            <img class="tw3k-v61-warlord-img" src="${playerSrc}" alt="${player.leaderName}" />
             <div class="tw3k-v61-warlord-plate">
-              <div style="font-size:15px;font-weight:800;color:#f8e6be">Từ Phượng Niên</div>
-              <div style="font-size:11px;color:#d4b168">Bắc Lương Vương Phủ</div>
+              <div style="font-size:15px;font-weight:800;color:#f8e6be">${player.leaderName}</div>
+              <div style="font-size:11px;color:#d4b168">${player.factionName}</div>
             </div>
           </div>
 
@@ -114,7 +130,7 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
               <div style="font-size:11px;font-weight:700;color:#7f1d1d;letter-spacing:0.8px">CHỌN THẾ LỰC ĐÀM PHÁN</div>
               <div class="tw3k-v61-rival-tabs">${rivalTabsHtml}</div>
 
-              <div style="font-size:12px;font-weight:700;color:#4a3726">ĐIỀU KHOẢN QUICK-DEAL</div>
+              <div style="font-size:12px;font-weight:700;color:#4a3726">ĐIỀU KHOẢN ĐÀM PHÁN NHANH</div>
               <div class="tw3k-v61-deal-grid">${dealsHtml}</div>
 
               <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700">
@@ -149,21 +165,29 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
     const cities = (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities)) ? Campaign.cities : [];
     const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
     const playerCities = cities.filter((c) => c.owner === pf);
-    const city = cities.find((c) => c.id === (cityId || _selectedCityId)) || playerCities[0] || cities[0] || { id: 'langchau', name: 'Lăng Châu', order: 82, income: 340 };
+    const city = cities.find((c) => c.id === (cityId || _selectedCityId)) || playerCities[0] || cities[0] || { id: 'langchau', name: 'Lăng Châu', owner: pf, order: 82, income: 340 };
     _selectedCityId = city.id;
+    const isOwn = !city.owner || city.owner === pf;
+    const ownerName = (typeof FACTIONS !== 'undefined' && FACTIONS[city.owner]?.name)
+      || (RIVALS.find((r) => r.faction === city.owner)?.name)
+      || city.owner;
     const tiers = ensureCityTiers(city.id);
 
     const slotsHtml = BUILDING_CHAINS.map((b) => {
       const t = tiers[b.key] || 1;
       const maxed = t >= 6;
+      const cost = 200 + t * 120;
+      const canAfford = (typeof Campaign === 'undefined' || !Number.isFinite(Campaign.gold)) ? true : Campaign.gold >= cost;
+      const disabledAttr = (!isOwn || maxed || !canAfford) ? 'disabled' : '';
+      const btnText = !isOwn ? 'Thành Địch' : (maxed ? 'Tối Đa' : `Nâng Bậc ${t + 1} (${cost}B)`);
       return `
         <div class="tw3k-v61-bld-slot" data-bld-key="${b.key}">
           <img src="${b.img}" alt="${b.name}" />
           <div class="tw3k-v61-bld-meta">
             <div class="tw3k-v61-bld-name">${b.name}</div>
             <div class="tw3k-v61-bld-tier">Bậc ${t}/6 • ${b.bonus}</div>
-            <button type="button" class="tw3k-v61-bld-upbtn" data-v61-upgrade="${b.key}" ${maxed ? 'disabled' : ''}>
-              ${maxed ? 'Tối Đa' : `Nâng Bậc ${t + 1}`}
+            <button type="button" class="tw3k-v61-bld-upbtn" data-v61-upgrade="${b.key}" ${disabledAttr}>
+              ${btnText}
             </button>
           </div>
         </div>`;
@@ -173,7 +197,7 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
       <div class="tw3k-v61-city-header">
         <div>
           <strong style="font-size:15px;color:#f8e6be">🏯 QUẬN HUYỆN: ${city.name}</strong>
-          <span style="font-size:11.5px;color:#cbb892;margin-left:12px">Dân Tâm ${city.order ?? 82}% • Thuế ${city.income ?? 340} Bạc/lượt</span>
+          <span style="font-size:11.5px;color:#cbb892;margin-left:12px">${isOwn ? `Dân Tâm ${city.order ?? 82}% • Thuế ${city.income ?? 340} Bạc/lượt` : `(Thành Đối Phương — ${ownerName}) • Dân Tâm ${city.order ?? 82}%`}</span>
         </div>
         <button type="button" class="tw3k-v60-close-btn" data-v61-close-city="1" style="padding:3px 10px;font-size:11px">✕ Đóng</button>
       </div>
@@ -182,16 +206,58 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
   }
 
   function upgradeBuildingSlot(cityId, chainKey) {
-    const tiers = ensureCityTiers(cityId || _selectedCityId);
+    const cid = cityId || _selectedCityId;
+    const cities = (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities)) ? Campaign.cities : [];
+    const city = cities.find((c) => c.id === cid) || null;
+    if (typeof Campaign !== 'undefined' && city && city.owner && city.owner !== Campaign.playerFaction) {
+      return 0;
+    }
+    const tiers = ensureCityTiers(cid);
     if (!Object.prototype.hasOwnProperty.call(tiers, chainKey)) return 0;
-    if (tiers[chainKey] < 6) tiers[chainKey] += 1;
+    const curTier = tiers[chainKey] || 1;
+    if (curTier >= 6) return curTier;
+    const cost = 200 + curTier * 120;
+    if (typeof Campaign !== 'undefined' && Number.isFinite(Campaign.gold)) {
+      if (Campaign.gold < cost) return 0;
+      Campaign.gold -= cost;
+    }
+    tiers[chainKey] = curTier + 1;
+    if (city) {
+      if (chainKey === 'commerce') city.income = (city.income || 300) + 35;
+      else if (chainKey === 'civic') city.order = Math.min(100, (city.order || 80) + 4);
+      else if (chainKey === 'agriculture' && typeof Campaign !== 'undefined' && Number.isFinite(Campaign.food)) Campaign.food += 60;
+      else if (chainKey === 'fortress') city.defense = (city.defense || 1) + 1;
+    }
+    if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll();
+    if (typeof window !== 'undefined' && window.TW3KHudV58?.sync) window.TW3KHudV58.sync();
     const bar = document.getElementById('tw3kV61SettlementBar');
-    if (bar) bar.innerHTML = renderSettlementBar(cityId || _selectedCityId);
+    if (bar) bar.innerHTML = renderSettlementBar(cid);
     return tiers[chainKey];
+  }
+
+  function selectCity(cityId, forceOpen = true) {
+    if (cityId) _selectedCityId = cityId;
+    _settlementOpen = !!forceOpen;
+    if (typeof document !== 'undefined' && document.body) {
+      if (document.body.dataset) document.body.dataset.settlementOpen = _settlementOpen ? '1' : '0';
+      let bar = document.getElementById('tw3kV61SettlementBar');
+      if (!bar && typeof mount === 'function') {
+        mount();
+        bar = document.getElementById('tw3kV61SettlementBar');
+      }
+      if (bar) {
+        bar.innerHTML = renderSettlementBar(_selectedCityId);
+        if (bar.classList) bar.classList.toggle('hidden', !_settlementOpen);
+      }
+    }
+    return { ok: true, cityId: _selectedCityId, open: _settlementOpen };
   }
 
   function toggleSettlementBar(forceOpen) {
     _settlementOpen = (typeof forceOpen === 'boolean') ? forceOpen : !_settlementOpen;
+    if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+      document.body.dataset.settlementOpen = _settlementOpen ? '1' : '0';
+    }
     const bar = document.getElementById('tw3kV61SettlementBar');
     if (bar) {
       bar.innerHTML = renderSettlementBar(_selectedCityId);
@@ -280,6 +346,36 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
     return true;
   }
 
+  function getCityTiers() {
+    const out = {};
+    for (const [cid, tiers] of Object.entries(_cityBuildingTiers)) {
+      if (tiers && typeof tiers === 'object') out[cid] = { ...tiers };
+    }
+    return out;
+  }
+
+  function setCityTiers(data) {
+    if (!data || typeof data !== 'object') return getCityTiers();
+    for (const k of Object.keys(_cityBuildingTiers)) delete _cityBuildingTiers[k];
+    for (const [cid, tiers] of Object.entries(data)) {
+      if (tiers && typeof tiers === 'object') {
+        _cityBuildingTiers[cid] = {
+          agriculture: Number.isFinite(tiers.agriculture) ? tiers.agriculture : 2,
+          military: Number.isFinite(tiers.military) ? tiers.military : 2,
+          commerce: Number.isFinite(tiers.commerce) ? tiers.commerce : 1,
+          civic: Number.isFinite(tiers.civic) ? tiers.civic : 2,
+          industry: Number.isFinite(tiers.industry) ? tiers.industry : 1,
+          fortress: Number.isFinite(tiers.fortress) ? tiers.fortress : 2,
+        };
+      }
+    }
+    if (_settlementOpen && typeof document !== 'undefined') {
+      const bar = document.getElementById('tw3kV61SettlementBar');
+      if (bar) bar.innerHTML = renderSettlementBar(_selectedCityId);
+    }
+    return getCityTiers();
+  }
+
   function getState() {
     return {
       version: '61.0',
@@ -309,8 +405,11 @@ const TW3KDiploCivicV61 = (function createTw3kDiploCivicV61() {
     mount,
     renderDiplomacyV61,
     renderSettlementBar,
+    selectCity,
     toggleSettlementBar,
     upgradeBuildingSlot,
+    getCityTiers,
+    setCityTiers,
     evaluateQuickDeal,
     getState,
   };

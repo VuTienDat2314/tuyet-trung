@@ -105,16 +105,47 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
       v88: (typeof TW3KExceptionalCompleteV88 !== 'undefined' && TW3KExceptionalCompleteV88.getTelemetry) ? TW3KExceptionalCompleteV88.getTelemetry() : null
     };
 
+    const cityTiers = (typeof TW3KDiploCivicV61 !== 'undefined' && typeof TW3KDiploCivicV61.getCityTiers === 'function')
+      ? TW3KDiploCivicV61.getCityTiers()
+      : {};
+    const savedArmies = (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.armies))
+      ? Campaign.armies.map((a) => ({
+          id: a.id,
+          name: a.name,
+          cityId: a.cityId,
+          faction: a.faction,
+          moved: Boolean(a.moved),
+          movesLeft: (typeof a.movesLeft === 'number') ? a.movesLeft : (a.moved ? 0 : 1),
+          stance: a.stance || 'march',
+          stanceV64: a.stanceV64 || 'normal',
+          supplies: Number.isFinite(a.supplies) ? a.supplies : 100,
+          mustering: Boolean(a.mustering),
+          squads: Array.isArray(a.squads) ? a.squads.map((sq) => ({ ...sq })) : []
+        }))
+      : null;
+    const savedCities = (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.cities))
+      ? Campaign.cities.map((c) => ({
+          id: c.id,
+          owner: c.owner,
+          income: c.income,
+          order: c.order,
+          defense: c.defense
+        }))
+      : null;
+
     const payload = {
       schemaVersion: SCHEMA_VERSION,
       microAllowed: MICRO_ALLOWED,
       slotId: clean,
       savedAt: Date.now(),
+      cityTiers,
       campaign: {
         turn: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.turn)) ? Campaign.turn : 1,
         gold: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.gold)) ? Campaign.gold : 2500,
         food: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.food)) ? Campaign.food : 1200,
-        playerFaction: (typeof Campaign !== 'undefined' && Campaign && Campaign.playerFaction) ? Campaign.playerFaction : 'BL'
+        playerFaction: (typeof Campaign !== 'undefined' && Campaign && Campaign.playerFaction) ? Campaign.playerFaction : 'BL',
+        armies: savedArmies,
+        citiesOwner: savedCities
       },
       storageBlobs,
       telemetry
@@ -168,10 +199,52 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
         if (Number.isFinite(p.campaign.gold)) Campaign.gold = p.campaign.gold;
         if (Number.isFinite(p.campaign.food)) Campaign.food = p.campaign.food;
         if (p.campaign.playerFaction) Campaign.playerFaction = p.campaign.playerFaction;
+        if (Array.isArray(p.campaign.citiesOwner) && Array.isArray(Campaign.cities)) {
+          for (const sc of p.campaign.citiesOwner) {
+            const liveCity = Campaign.cities.find((c) => c.id === sc.id);
+            if (liveCity) {
+              if (sc.owner) liveCity.owner = sc.owner;
+              if (Number.isFinite(sc.income)) liveCity.income = sc.income;
+              if (Number.isFinite(sc.order)) liveCity.order = sc.order;
+              if (Number.isFinite(sc.defense)) liveCity.defense = sc.defense;
+            }
+          }
+        }
+        if (Array.isArray(p.campaign.armies) && p.campaign.armies.length > 0 && Array.isArray(Campaign.armies)) {
+          const restoredIds = new Set(p.campaign.armies.map((a) => a.id));
+          Campaign.armies = Campaign.armies.filter((a) => restoredIds.has(a.id));
+          for (const sa of p.campaign.armies) {
+            let liveArmy = Campaign.armies.find((a) => a.id === sa.id);
+            if (liveArmy) {
+              if (sa.cityId) liveArmy.cityId = sa.cityId;
+              if (sa.faction) liveArmy.faction = sa.faction;
+              liveArmy.moved = Boolean(sa.moved);
+              liveArmy.movesLeft = (typeof sa.movesLeft === 'number') ? sa.movesLeft : (sa.moved ? 0 : 1);
+              if (sa.stance) liveArmy.stance = sa.stance;
+              if (sa.stanceV64) liveArmy.stanceV64 = sa.stanceV64;
+              if (Number.isFinite(sa.supplies)) liveArmy.supplies = sa.supplies;
+              liveArmy.mustering = Boolean(sa.mustering);
+              if (Array.isArray(sa.squads)) liveArmy.squads = sa.squads.map((sq) => ({ ...sq }));
+            } else {
+              Campaign.armies.push({
+                ...sa,
+                squads: Array.isArray(sa.squads) ? sa.squads.map((sq) => ({ ...sq })) : []
+              });
+            }
+          }
+        }
+      }
+      if (p.cityTiers && typeof TW3KDiploCivicV61 !== 'undefined' && typeof TW3KDiploCivicV61.setCityTiers === 'function') {
+        try { TW3KDiploCivicV61.setCityTiers(p.cityTiers); } catch (_) {}
       }
 
       // Rehydrate in-memory states for v70 & v73-v79 immediately from restored localStorage (v85.1 audit fix)
       const rehydratedCount = rehydrateAllSubsystems();
+
+      // Re-sync live registries after restore
+      try { if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll(); } catch (_) {}
+      try { if (typeof window !== 'undefined' && window.TW3KHudV58?.sync) window.TW3KHudV58.sync(); } catch (_) {}
+      try { if (typeof window !== 'undefined' && window.TW3KMap3DV59?.syncEntities3D) window.TW3KMap3DV59.syncEntities3D(); } catch (_) {}
 
       // Re-sync live registries after restore
       try { if (typeof TW3KPortraits201CompleteV81 !== 'undefined') TW3KPortraits201CompleteV81.bindAll201Portraits(); } catch (_) {}

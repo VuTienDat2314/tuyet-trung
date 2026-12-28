@@ -88,9 +88,16 @@
       VD: { advisor: 'Võ Đế Thành Mưu Sĩ', role: 'Đông Hải Thành Chủ Thân Tín' }
     };
     const meta = factionNames[fid] || { advisor: 'Quân Sư Nội Các', role: 'Mưu Sĩ Thân Tín' };
+    if (typeof TW3KAINarrativeAdvisorV71 !== 'undefined' && typeof TW3KAINarrativeAdvisorV71.renderAdvisorPanel === 'function') {
+      try { TW3KAINarrativeAdvisorV71.renderAdvisorPanel(); } catch (_) {}
+    }
     const titleEl = panel.querySelector('.tw3k-v71-adv-name, .v71-adv-name, h4, strong');
-    if (titleEl && titleEl.textContent.includes('Lý Nghĩa Sơn') && fid !== 'BL') {
+    if (titleEl && fid !== 'BL' && titleEl.textContent.includes('Lý Nghĩa Sơn')) {
       titleEl.textContent = meta.advisor;
+    }
+    const subEl = panel.querySelector('.tw3k-v71-adv-sub');
+    if (subEl && fid !== 'BL' && subEl.textContent.includes('Bắc Lương Đệ Nhất Mưu Sĩ')) {
+      subEl.textContent = subEl.textContent.replace('Bắc Lương Đệ Nhất Mưu Sĩ', meta.role);
     }
     sanitizeDomTree(panel);
   }
@@ -109,6 +116,9 @@
   function setArmySelected(selected) {
     _armySelected = Boolean(selected);
     if (hasDom()) {
+      if (_armySelected && typeof window !== 'undefined') {
+        window.TW3KDiploCivicV61?.toggleSettlementBar?.(false);
+      }
       document.body.dataset.armySelected = _armySelected ? '1' : '0';
       const btn = document.getElementById('v107ToggleStanceBtn');
       if (btn) btn.classList.toggle('active', _armySelected);
@@ -139,7 +149,24 @@
         </div>
 
         <div class="v107-settings-section">
+          <div class="v107-settings-sec-title">Lưu / Tải Chiến Dịch</div>
+          <div class="v107-toggle-row">
+            <span>Thao tác nhanh &amp; quản lý 3 ô lưu</span>
+            <span style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+              <button type="button" class="v107-util-btn" id="v107QuickSaveBtn">Lưu Nhanh</button>
+              <button type="button" class="v107-util-btn" id="v107QuickLoadBtn">Tải Bản Lưu</button>
+              <button type="button" class="v107-util-btn" id="v107OpenSaveSlotsBtn">Quản Lý Lưu</button>
+            </span>
+          </div>
+          <div id="v107SaveStatus" style="font-size:11px;color:#d9b468;min-height:14px;"></div>
+        </div>
+
+        <div class="v107-settings-section">
           <div class="v107-settings-sec-title">Hiển Thị Bản Đồ &amp; Trợ Năng</div>
+          <div class="v107-toggle-row">
+            <span>Bách khoa toàn thư (Phím E)</span>
+            <button type="button" class="v107-util-btn" id="v107SetEncBtn">Mở Bách Khoa</button>
+          </div>
           <div class="v107-toggle-row">
             <span>Hiển thị bảng Quân Sư</span>
             <button type="button" class="v107-util-btn" id="v107SetAdvBtn">Bật / Tắt</button>
@@ -172,6 +199,52 @@
           try { TW3KAudioExpansionV102.setChannelVolume(ch, val / 100); } catch (_) {}
         }
       });
+    });
+
+    const statusEl = document.getElementById('v107SaveStatus');
+    const qSave = document.getElementById('v107QuickSaveBtn');
+    if (qSave) qSave.addEventListener('click', () => {
+      let ok = false;
+      if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.saveUnifiedSlot === 'function') {
+        ok = Boolean(TW3KUnifiedSaveFinaleV85.saveUnifiedSlot('autosave', 'Lưu nhanh')?.ok);
+      } else if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.saveSlot === 'function') {
+        ok = Boolean(TW3KDesktopFinaleV72.saveSlot('autosave', 'Lưu nhanh')?.ok);
+      } else if (typeof Campaign !== 'undefined' && typeof Campaign.saveGame === 'function') {
+        Campaign.saveGame(); ok = true;
+      }
+      if (statusEl) statusEl.textContent = ok ? 'Đã lưu nhanh chiến dịch.' : 'Không thể lưu lúc này.';
+    });
+    const qLoad = document.getElementById('v107QuickLoadBtn');
+    if (qLoad) qLoad.addEventListener('click', () => {
+      let ok = false;
+      if (typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.loadUnifiedSlot === 'function') {
+        ok = Boolean(TW3KUnifiedSaveFinaleV85.loadUnifiedSlot('autosave')?.ok);
+      } else if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.loadSlot === 'function') {
+        ok = Boolean(TW3KDesktopFinaleV72.loadSlot('autosave')?.ok);
+      } else if (typeof Campaign !== 'undefined' && typeof Campaign.loadGame === 'function') {
+        Campaign.loadGame(); ok = true;
+      }
+      if (ok) {
+        if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') TW3KHudV58.sync();
+        syncAdvisorToActiveFaction();
+        if (statusEl) statusEl.textContent = 'Đã tải bản lưu gần nhất.';
+      } else if (statusEl) {
+        statusEl.textContent = 'Chưa có bản lưu nhanh.';
+      }
+    });
+    const slotsBtn = document.getElementById('v107OpenSaveSlotsBtn');
+    if (slotsBtn) slotsBtn.addEventListener('click', () => {
+      closeSettings();
+      if (typeof TW3KDesktopFinaleV72 !== 'undefined' && typeof TW3KDesktopFinaleV72.openSettingsModal === 'function') {
+        TW3KDesktopFinaleV72.openSettingsModal();
+      }
+    });
+    const encBtn = document.getElementById('v107SetEncBtn');
+    if (encBtn) encBtn.addEventListener('click', () => {
+      closeSettings();
+      if (typeof TW3KCustomBattleEncyclopediaV103 !== 'undefined' && typeof TW3KCustomBattleEncyclopediaV103.openPanel === 'function') {
+        TW3KCustomBattleEncyclopediaV103.openPanel('encyclopedia');
+      }
     });
 
     const advBtn = document.getElementById('v107SetAdvBtn');

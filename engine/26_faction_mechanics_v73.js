@@ -41,9 +41,9 @@ const TW3KFactionMechanicsV73 = (function createTw3kFactionMechanicsV73() {
       color: '#d97706',
       startVal: 65,
       turnDelta: 7,
-      passiveDesc: 'Tăng trọng số ngoại giao (+20) và tốc độ xây Mạng Lưới Gián Điệp v65 (+25%).',
+      passiveDesc: 'Tăng trọng số ngoại giao (+20) và tốc độ xây Mạng Lưới Gián Điệp (+25%).',
       powers: [
-        { id: 'kich_chien_uy_nhiem', name: 'Kích Chiến Ủy Nhiệm (Proxy War)', cost: 40, desc: 'Khiêu khích hai phe khác đánh lẫn nhau (-45 quan hệ & khai chiến).' },
+        { id: 'kich_chien_uy_nhiem', name: 'Kích Chiến Ủy Nhiệm', cost: 40, desc: 'Khiêu khích hai phe khác đánh lẫn nhau (-45 quan hệ & khai chiến).' },
         { id: 'chieu_chi_chia_re', name: 'Chiếu Chỉ Chia Rẽ', cost: 25, desc: 'Hạ uy tín ngoại giao phe địch & tiêu hao -20 quân lương địch.' },
       ],
     },
@@ -97,7 +97,7 @@ const TW3KFactionMechanicsV73 = (function createTw3kFactionMechanicsV73() {
       color: '#b45309',
       startVal: 70,
       turnDelta: 5,
-      passiveDesc: 'Tăng sức mạnh Đấu Tướng Tự Động v69 (+35%) và thưởng +30 Uy Danh mỗi trận thắng đấu tướng.',
+      passiveDesc: 'Tăng sức mạnh Đấu Tướng Tự Động (+35%) và thưởng +30 Uy Danh mỗi trận thắng đấu tướng.',
       powers: [
         { id: 'doc_co_thach_dau', name: 'Độc Cô Thách Đấu', cost: 30, desc: '+40 Uy Danh & tăng +25% công lực Đấu Tướng Tự Động kế tiếp.' },
         { id: 'kiem_khi_tran_ap', name: 'Kiếm Khí Trấn Áp', cost: 35, desc: 'Uy hiếp quân địch trước trận (-18% sĩ khí khởi đầu của địch).' },

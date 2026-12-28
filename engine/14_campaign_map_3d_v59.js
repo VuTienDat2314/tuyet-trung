@@ -359,7 +359,11 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   }
 
   function selectCityById(cityId) {
-    if (!cityId || typeof Campaign === 'undefined' || !Array.isArray(Campaign.cities)) return false;
+    if (!cityId || typeof Campaign === 'undefined') return false;
+    if (typeof Campaign.interactWithCityById === 'function') {
+      return Campaign.interactWithCityById(cityId);
+    }
+    if (!Array.isArray(Campaign.cities)) return false;
     const clickedCity = Campaign.cities.find((c) => c.id === cityId);
     if (!clickedCity) return false;
 
@@ -390,7 +394,12 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
     Campaign.selectedArmyId = clickedArmy.id;
     if (clickedArmy.cityId) Campaign.selectedCityId = clickedArmy.cityId;
+    if (typeof document !== 'undefined' && document.body && document.body.dataset) {
+      document.body.dataset.armySelected = '1';
+    }
+    if (typeof window !== 'undefined') window.TW3KDiploCivicV61?.toggleSettlementBar?.(false);
     if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
+    if (typeof window !== 'undefined') window.TW3KHudV58?.sync?.();
     updateProjectedLabels();
     return true;
   }
@@ -403,52 +412,94 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       layer.id = 'tw3kV59LabelsLayer';
       document.body.appendChild(layer);
     }
+    if (!layer.__v59ClickBound) {
+      layer.__v59ClickBound = true;
+      layer.addEventListener('click', (e) => {
+        const cityEl = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.tw3k-v59-city-label')
+          : null;
+        if (cityEl && cityEl.dataset.cityId) {
+          e.stopPropagation();
+          selectCityById(cityEl.dataset.cityId);
+          return;
+        }
+        const armyEl = e.target && typeof e.target.closest === 'function'
+          ? e.target.closest('.tw3k-v59-army-label')
+          : null;
+        if (armyEl && armyEl.dataset.armyId) {
+          e.stopPropagation();
+          selectArmyById(armyEl.dataset.armyId);
+        }
+      });
+    }
     return layer;
   }
 
   function rebuildLabelElements() {
     const layer = ensureLabelsLayer();
     if (!layer) return;
-    layer.innerHTML = '';
-    _cityLabelEls.clear();
-    _armyLabelEls.clear();
+    const activeCityIds = new Set(_cityMeshes.map((m) => m.userData.cityId));
+    const activeArmyIds = new Set(_armyMeshes.map((m) => m.userData.armyId));
+
+    _cityLabelEls.forEach((el, id) => {
+      if (!activeCityIds.has(id)) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        _cityLabelEls.delete(id);
+      }
+    });
+    _armyLabelEls.forEach((el, id) => {
+      if (!activeArmyIds.has(id)) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        _armyLabelEls.delete(id);
+      }
+    });
 
     _cityMeshes.forEach((m) => {
       const cityId = m.userData.cityId;
-      const el = document.createElement('div');
-      el.className = 'tw3k-v59-city-label';
-      el.dataset.cityId = cityId;
-      const dot = document.createElement('span');
-      dot.className = 'tw3k-v59-city-dot';
-      dot.style.background = getFactionColor(m.userData.owner);
-      el.appendChild(dot);
-      el.appendChild(document.createTextNode(String(m.userData.name || cityId || '')));
-      el.style.display = 'none';
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        selectCityById(cityId);
-      });
-      layer.appendChild(el);
-      _cityLabelEls.set(cityId, el);
+      let el = _cityLabelEls.get(cityId);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'tw3k-v59-city-label';
+        el.dataset.cityId = cityId;
+        const dot = document.createElement('span');
+        dot.className = 'tw3k-v59-city-dot';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'tw3k-v59-city-name';
+        el.appendChild(dot);
+        el.appendChild(nameSpan);
+        el.style.display = 'none';
+        layer.appendChild(el);
+        _cityLabelEls.set(cityId, el);
+      }
+      const dotEl = el.querySelector('.tw3k-v59-city-dot');
+      if (dotEl) dotEl.style.background = getFactionColor(m.userData.owner);
+      const nameEl = el.querySelector('.tw3k-v59-city-name');
+      const nextName = String(m.userData.name || cityId || '');
+      if (nameEl && nameEl.textContent !== nextName) nameEl.textContent = nextName;
     });
 
     _armyMeshes.forEach((m) => {
       const armyId = m.userData.armyId;
-      const el = document.createElement('div');
-      el.className = 'tw3k-v59-army-label';
-      el.dataset.armyId = armyId;
-      const dot = document.createElement('span');
-      dot.className = 'tw3k-v59-army-dot';
-      dot.style.background = getFactionColor(m.userData.faction);
-      el.appendChild(dot);
-      el.appendChild(document.createTextNode(String(m.userData.name || armyId || '')));
-      el.style.display = 'none';
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        selectArmyById(armyId);
-      });
-      layer.appendChild(el);
-      _armyLabelEls.set(armyId, el);
+      let el = _armyLabelEls.get(armyId);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'tw3k-v59-army-label';
+        el.dataset.armyId = armyId;
+        const dot = document.createElement('span');
+        dot.className = 'tw3k-v59-army-dot';
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'tw3k-v59-army-name';
+        el.appendChild(dot);
+        el.appendChild(nameSpan);
+        el.style.display = 'none';
+        layer.appendChild(el);
+        _armyLabelEls.set(armyId, el);
+      }
+      const dotEl = el.querySelector('.tw3k-v59-army-dot');
+      if (dotEl) dotEl.style.background = getFactionColor(m.userData.faction);
+      const nameEl = el.querySelector('.tw3k-v59-army-name');
+      const nextName = String(m.userData.name || armyId || '');
+      if (nameEl && nameEl.textContent !== nextName) nameEl.textContent = nextName;
     });
   }
 
@@ -510,6 +561,9 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   }
 
   function updateProjectedLabels() {
+    if (typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.uiScreen && document.body.dataset.uiScreen !== 'CHIEN_DICH') {
+      return;
+    }
     const layer = ensureLabelsLayer();
     if (!layer || !_camera || !_enabled || !_webglReady || typeof window === 'undefined' || !window.THREE) return;
     if ((_cityMeshes.length > 0 && _cityLabelEls.size !== _cityMeshes.length) ||
@@ -518,12 +572,36 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     }
     const w = window.innerWidth || 1280;
     const h = window.innerHeight || 720;
-    const selectedCityId = (typeof Campaign !== 'undefined') ? Campaign.selectedCityId : null;
-    const selectedArmyId = (typeof Campaign !== 'undefined') ? Campaign.selectedArmyId : null;
+    const hasCamp = typeof Campaign !== 'undefined';
+    const pf = hasCamp ? Campaign.playerFaction : null;
+    const cities = (hasCamp && Array.isArray(Campaign.cities)) ? Campaign.cities : [];
+    const armies = (hasCamp && Array.isArray(Campaign.armies)) ? Campaign.armies : [];
+    const selectedCityId = hasCamp ? Campaign.selectedCityId : null;
+    const selectedArmyId = hasCamp ? Campaign.selectedArmyId : null;
+    const selArmy = (pf && selectedArmyId)
+      ? armies.find((a) => a.id === selectedArmyId && a.faction === pf && !a.moved)
+      : null;
+    const armyOriginCity = selArmy ? cities.find((c) => c.id === selArmy.cityId) : null;
+    const linkedIds = (armyOriginCity && Array.isArray(armyOriginCity.links)) ? new Set(armyOriginCity.links) : null;
 
     _cityMeshes.forEach((m) => {
-      const el = _cityLabelEls.get(m.userData.cityId);
-      if (!el) return;
+      const cityId = m.userData.cityId;
+      let el = _cityLabelEls.get(cityId);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'tw3k-v59-city-label';
+        el.dataset.cityId = cityId;
+        const dot = document.createElement('span');
+        dot.className = 'tw3k-v59-city-dot';
+        dot.style.background = getFactionColor(m.userData.owner);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'tw3k-v59-city-name';
+        nameSpan.textContent = String(m.userData.name || cityId || '');
+        el.appendChild(dot);
+        el.appendChild(nameSpan);
+        layer.appendChild(el);
+        _cityLabelEls.set(cityId, el);
+      }
       const pos = m.position.clone();
       pos.y += 3.6;
       pos.project(_camera);
@@ -531,18 +609,58 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       const sy = (-pos.y * 0.5 + 0.5) * h;
       const visible = pos.z <= 1.0 && sx >= -60 && sx <= w + 60 && sy >= 40 && sy <= h - 72;
       if (!visible) {
-        el.style.display = 'none';
+        if (el.__v59Vis !== false) {
+          el.style.display = 'none';
+          el.__v59Vis = false;
+        }
         return;
       }
-      el.style.display = 'block';
-      el.style.left = `${sx.toFixed(1)}px`;
-      el.style.top = `${sy.toFixed(1)}px`;
-      el.classList.toggle('selected', m.userData.cityId === selectedCityId);
+      const isSelected = cityId === selectedCityId;
+      const isReachable = Boolean(linkedIds && linkedIds.has(cityId) && cityId !== selArmy.cityId);
+      const hasEnemyHere = isReachable && armies.some((a) => a.cityId === cityId && a.faction !== pf);
+      const isAttackTarget = isReachable && (m.userData.owner !== pf || hasEnemyHere);
+      const isMarchTarget = isReachable && !isAttackTarget;
+
+      const rx = Math.round(sx);
+      const ry = Math.round(sy);
+      if (el.__v59Vis !== true) {
+        el.style.display = 'block';
+        el.__v59Vis = true;
+      }
+      const nextPos = `${rx},${ry}`;
+      if (el.__v59Pos !== nextPos) {
+        el.style.left = `${rx}px`;
+        el.style.top = `${ry}px`;
+        el.__v59Pos = nextPos;
+      }
+      const nextFlags = `${isSelected ? 1 : 0}${isMarchTarget ? 1 : 0}${isAttackTarget ? 1 : 0}`;
+      if (el.__v59Flags !== nextFlags) {
+        el.classList.toggle('is-selected', isSelected);
+        el.classList.toggle('selected', isSelected);
+        el.classList.toggle('is-march-target', isMarchTarget);
+        el.classList.toggle('is-attack-target', isAttackTarget);
+        el.__v59Flags = nextFlags;
+      }
     });
 
     _armyMeshes.forEach((m) => {
-      const el = _armyLabelEls.get(m.userData.armyId);
-      if (!el) return;
+      const armyId = m.userData.armyId;
+      let el = _armyLabelEls.get(armyId);
+      if (!el) {
+        el = document.createElement('div');
+        el.className = 'tw3k-v59-army-label';
+        el.dataset.armyId = armyId;
+        const dot = document.createElement('span');
+        dot.className = 'tw3k-v59-army-dot';
+        dot.style.background = getFactionColor(m.userData.faction);
+        const nameSpan = document.createElement('span');
+        nameSpan.className = 'tw3k-v59-army-name';
+        nameSpan.textContent = String(m.userData.name || armyId || '');
+        el.appendChild(dot);
+        el.appendChild(nameSpan);
+        layer.appendChild(el);
+        _armyLabelEls.set(armyId, el);
+      }
       const pos = m.position.clone();
       pos.y += 2.6;
       pos.project(_camera);
@@ -550,13 +668,29 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       const sy = (-pos.y * 0.5 + 0.5) * h + 18;
       const visible = pos.z <= 1.0 && sx >= -60 && sx <= w + 60 && sy >= 40 && sy <= h - 72;
       if (!visible) {
-        el.style.display = 'none';
+        if (el.__v59Vis !== false) {
+          el.style.display = 'none';
+          el.__v59Vis = false;
+        }
         return;
       }
-      el.style.display = 'block';
-      el.style.left = `${sx.toFixed(1)}px`;
-      el.style.top = `${sy.toFixed(1)}px`;
-      el.classList.toggle('selected', m.userData.armyId === selectedArmyId);
+      const rx = Math.round(sx);
+      const ry = Math.round(sy);
+      if (el.__v59Vis !== true) {
+        el.style.display = 'block';
+        el.__v59Vis = true;
+      }
+      const nextPos = `${rx},${ry}`;
+      if (el.__v59Pos !== nextPos) {
+        el.style.left = `${rx}px`;
+        el.style.top = `${ry}px`;
+        el.__v59Pos = nextPos;
+      }
+      const isArmySel = armyId === selectedArmyId;
+      if (el.__v59Sel !== isArmySel) {
+        el.classList.toggle('selected', isArmySel);
+        el.__v59Sel = isArmySel;
+      }
     });
   }
 
@@ -641,6 +775,10 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     if (!canvas || canvas.__v59Bound) return;
     canvas.__v59Bound = true;
 
+    canvas.addEventListener('pointerdown', (e) => {
+      _camState.downX = e.clientX;
+      _camState.downY = e.clientY;
+    });
     canvas.addEventListener('mousedown', (e) => {
       _camState.dragging = true;
       _camState.lastX = e.clientX;
@@ -668,11 +806,11 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       if (!hits.length) return;
       let node = hits[0].object;
       while (node) {
-        if (node.userData && node.userData.type === 'army' && node.userData.armyId) {
+        if (node.userData && node.userData.armyId) {
           selectArmyById(node.userData.armyId);
           return;
         }
-        if (node.userData && node.userData.type === 'city' && node.userData.cityId) {
+        if (node.userData && node.userData.cityId) {
           selectCityById(node.userData.cityId);
           return;
         }
@@ -721,6 +859,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     const tick = () => {
       _animId = requestAnimationFrame(tick);
       if (!_enabled || !_webglReady || !_renderer || !_scene || !_camera) return;
+      if (typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.uiScreen === 'CHIEN_TRUONG') return;
       const t = _clock ? _clock.getElapsedTime() : 0;
       if (_terrainUniforms) _terrainUniforms.uTime.value = t;
       // Gentle banner wave & army bobbing

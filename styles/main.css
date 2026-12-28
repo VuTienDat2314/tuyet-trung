@@ -1,5 +1,7 @@
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&family=Noto+Serif:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral:wght@600;700;800&display=swap');
 
+.hidden { display: none !important; }
+
     /* === PHASE 41: TW:3K LACQUER, XUAN-PAPER & WU XING DESIGN SYSTEM === */
     :root {
       /* Core Parchment & Lacquer Surfaces */

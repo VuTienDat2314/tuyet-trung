@@ -33,7 +33,7 @@
     this.reformPointsV53 -= (r.cost || 1);
     this.unlockedReformsV53.push(reformId);
     if (typeof this.log === 'function') {
-      this.log(`MAI HOA KHAI NỞ (Cải Cách v53): Lĩnh ngộ [${r.name}] — ${r.desc}`, 'bl');
+      this.log(`MAI HOA KHAI NỞ (Cải Cách): Lĩnh ngộ [${r.name}] — ${r.desc}`, 'bl');
     }
     return true;
   };

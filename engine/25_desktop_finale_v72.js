@@ -307,19 +307,19 @@ const TW3KDesktopFinaleV72 = (function createTw3kDesktopFinaleV72() {
       <div class="tw3k-v72-backdrop">
         <div class="tw3k-v72-modal">
           <div class="tw3k-v72-top">
-            <h3>⚙ CÀI ĐẶT DESKTOP & LƯU TRỮ NATIVE v72.0 GRAND FINALE</h3>
+            <h3>⚙ Cài Đặt Đồ Họa &amp; Lưu Trữ Chiến Dịch</h3>
             <button type="button" class="tw3k-v72-btn" data-v72-close="1">✕ Đóng</button>
           </div>
           <div class="tw3k-v72-sec">
-            <div class="tw3k-v72-sec-title">1. CẤU HÌNH ĐỒ HỌA WEBGL2 & TỐI ƯU GPU (${estimateGpuBudgetMB()} MB VRAM)</div>
+            <div class="tw3k-v72-sec-title">1. Cấu Hình Đồ Họa (${estimateGpuBudgetMB()} MB bộ nhớ đồ họa)</div>
             <div class="tw3k-v72-grid">${presetBtns}</div>
           </div>
           <div class="tw3k-v72-sec">
-            <div class="tw3k-v72-sec-title">2. LƯU / TẢI TỆP NATIVE ELECTRON IPC (KÈM CHECKSUM & BACKUP)</div>
+            <div class="tw3k-v72-sec-title">2. Quản Lý Lưu / Tải Chiến Dịch</div>
             <div class="tw3k-v72-slots">${slotRows}</div>
           </div>
           <div class="tw3k-v72-foot">
-            Kiểm toán hệ thống v64–v72: <strong>${audit.passed}/${audit.total} mô-đun sẵn sàng</strong> · Chế độ: <strong>${hasElectronBridge() ? 'Electron Native Desktop' : 'Browser/QA Fallback'}</strong> · MICRO_ALLOWED = false
+            Trạng thái hệ thống: <strong>${audit.passed}/${audit.total} mô-đun sẵn sàng</strong> · Môi trường: <strong>${hasElectronBridge() ? 'Ứng Dụng Desktop' : 'Trình Duyệt Cục Bộ'}</strong>
           </div>
         </div>
       </div>

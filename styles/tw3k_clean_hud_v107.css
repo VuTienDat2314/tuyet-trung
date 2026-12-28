@@ -19,10 +19,11 @@ body[data-ui-screen="CHIEN_DICH"]:not([data-advisor-open="1"]) #tw3kV71AdvisorPa
 }
 
 body[data-ui-screen="CHIEN_DICH"][data-advisor-open="1"] #tw3kV71AdvisorPanel {
-  top: 174px !important;
+  box-sizing: border-box !important;
+  top: 234px !important;
   right: 12px !important;
-  width: 268px !important;
-  max-height: calc(100vh - 300px) !important;
+  width: 248px !important;
+  max-height: calc(100vh - 450px) !important;
   overflow-y: auto !important;
   z-index: 620 !important;
 }
@@ -32,10 +33,11 @@ body[data-ui-screen="CHIEN_DICH"]:not([data-army-selected="1"]) #tw3kV64StanceSu
 }
 
 body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV64StanceSupplyBar {
-  bottom: 16px !important;
+  box-sizing: border-box !important;
+  bottom: 184px !important;
   left: 50% !important;
   transform: translateX(-50%) !important;
-  max-width: calc(100vw - 440px) !important;
+  max-width: calc(100vw - 520px) !important;
   z-index: 610 !important;
 }
 
@@ -43,28 +45,33 @@ body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV64StanceSupplyBa
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-left {
   top: 10px !important;
   left: 12px !important;
-  max-width: 780px !important;
-  gap: 8px !important;
+  width: 264px !important;
+  max-width: 264px !important;
+  gap: 6px !important;
 }
 
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-chamber-strip {
-  display: flex !important;
-  flex-wrap: nowrap !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
   align-items: center !important;
   gap: 4px !important;
+  width: 256px !important;
 }
 
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-chamber-btn {
   white-space: nowrap !important;
-  padding: 5px 8px !important;
-  height: 30px !important;
+  padding: 5px 6px !important;
+  height: 28px !important;
   line-height: 1 !important;
   font-size: 11px !important;
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
   gap: 4px !important;
-  flex-shrink: 0 !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
 }
 
 body[data-ui-screen="CHIEN_DICH"] #tw3kV58FactionName {
@@ -282,21 +289,58 @@ body[data-ui-screen="CHIEN_DICH"] #tw3kV70VoiceSubtitle {
 
 /* --- 5. PERFECT 1280x720 POLISH: COMPACT PLAQUE, CONTEXTUAL RETINUE & UNCLIPPED TOP BAR --- */
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-top-bar {
+  box-sizing: border-box !important;
+  min-width: 0 !important;
+  width: auto !important;
+  height: 40px !important;
+  top: 10px !important;
   left: 50% !important;
-  padding: 5px 12px !important;
+  transform: translateX(-50%) !important;
+  padding: 4px 12px !important;
   gap: 10px !important;
-  max-width: calc(100vw - 455px) !important;
+  max-width: calc(100vw - 580px) !important;
   font-size: 11px !important;
 }
 
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner {
+  box-sizing: border-box !important;
   height: auto !important;
   min-height: 0 !important;
-  max-width: 310px !important;
-  padding: 8px 12px 8px 8px !important;
-  bottom: 14px !important;
-  left: 14px !important;
+  max-width: 236px !important;
+  padding: 6px 10px 6px 6px !important;
+  gap: 8px !important;
+  bottom: 8px !important;
+  left: 8px !important;
   top: auto !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV58LeaderCutout {
+  width: 52px !important;
+  height: 66px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-info {
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-bottom: 0 !important;
+  padding: 2px 4px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-name {
+  font-size: 13px !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-title,
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-statline {
+  font-size: 10px !important;
+  line-height: 1.25 !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-season-corner {
+  bottom: 8px !important;
+  right: 8px !important;
+  transform: scale(0.86);
+  transform-origin: bottom right;
 }
 
 body[data-ui-screen="CHIEN_DICH"] .tw3k-v58-leader-corner::before,
@@ -310,9 +354,101 @@ body[data-ui-screen="CHIEN_DICH"]:not([data-army-selected="1"]) #tw3kV58RetinueW
 }
 
 body[data-ui-screen="CHIEN_DICH"][data-army-selected="1"] #tw3kV58RetinueWrap {
-  left: 336px !important;
-  right: 175px !important;
+  box-sizing: border-box !important;
+  left: 256px !important;
+  right: 196px !important;
   width: auto !important;
+  max-width: none !important;
+  max-height: 158px !important;
   transform: none !important;
-  bottom: 14px !important;
+  bottom: 12px !important;
+  overflow-x: auto !important;
+}
+
+/* Settlement bar sits cleanly between leader plaque & season wheel, hiding army dock */
+body[data-ui-screen="CHIEN_DICH"][data-settlement-open="1"] #tw3kV58RetinueWrap,
+body[data-ui-screen="CHIEN_DICH"][data-settlement-open="1"] #tw3kV64StanceSupplyBar {
+  display: none !important;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #tw3kV61SettlementBar {
+  box-sizing: border-box !important;
+  bottom: 12px !important;
+  left: 256px !important;
+  right: 196px !important;
+  width: auto !important;
+  max-width: none !important;
+  transform: none !important;
+  z-index: 640 !important;
+}
+
+/* Ensure full-screen chambers & 3D battle overlay always stack cleanly above HUD */
+#tw3kGrandChamberV55 {
+  z-index: 9000 !important;
+}
+
+#tw3kBattle3DOverlayV62 {
+  z-index: 9050 !important;
+}
+
+/* --- 6. 3D AUTO-BATTLE SINGLE-ROW BARS (1280x720 POLISH) --- */
+#tw3kV69BattleControls {
+  top: 54px !important;
+  max-width: 98vw !important;
+}
+
+.tw3k-v69-bar {
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  gap: 6px !important;
+  padding: 5px 12px !important;
+  font-size: 11px !important;
+}
+
+.tw3k-v69-group {
+  flex-wrap: nowrap !important;
+  white-space: nowrap !important;
+  gap: 6px !important;
+}
+
+.tw3k-v69-label {
+  white-space: nowrap !important;
+  padding: 0 !important;
+  font-size: 11px !important;
+}
+
+.tw3k-v69-pill,
+.tw3k-v69-action,
+.tw3k-v69-mini {
+  white-space: nowrap !important;
+  padding: 3px 8px !important;
+  font-size: 11px !important;
+}
+
+#tw3kBattle3DOverlayV62 .tw3k-v62-hud-top {
+  padding: 6px 16px !important;
+}
+
+#tw3kBattle3DOverlayV62 .tw3k-v62-hud-bottom {
+  padding: 8px 14px 10px 14px !important;
+  gap: 8px !important;
+  flex-wrap: nowrap !important;
+  align-items: flex-end !important;
+}
+
+#tw3kBattle3DOverlayV62 .tw3k-v62-formation-bar {
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+}
+
+#tw3kBattle3DOverlayV62 .tw3k-v62-btn {
+  white-space: nowrap !important;
+  padding: 5px 7px !important;
+  font-size: 10.5px !important;
+}
+
+#tw3kBattle3DOverlayV62 .tw3k-v62-btn-start {
+  white-space: nowrap !important;
+  padding: 5px 11px !important;
+  font-size: 11px !important;
 }

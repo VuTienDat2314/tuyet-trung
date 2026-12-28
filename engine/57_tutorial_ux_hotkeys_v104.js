@@ -26,7 +26,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
       stepNumber: 1,
       title: 'Bản Đồ Chiến Lược 3D & 6 Thế Lực',
       highlightTarget: '#tw3kHudV58Host',
-      advisorLine: 'Chào Thế tử! Trên bản đồ thiên hạ có 6 thế lực lớn. Hãy luôn theo dõi Ngân khố, Lương thảo và Uy danh trước khi kết thúc lượt (phím Enter).',
+      advisorLine: 'Chào Chúa công! Trên bản đồ thiên hạ có 6 thế lực lớn. Hãy luôn theo dõi Ngân khố, Lương thảo và Uy danh trước khi kết thúc lượt (phím Enter).',
       actionHint: 'Quan sát thanh tài nguyên phía trên và bản đồ chiến lược.'
     },
     {
@@ -48,17 +48,17 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     {
       id: 'diplomacy_mtw',
       stepNumber: 4,
-      title: 'Ngoại Giao "Make This Work" & Uy Tín',
+      title: 'Ngoại Giao Tự Cân Bằng & Uy Tín',
       highlightTarget: '#tw3kV101MakeThisWorkModal',
-      advisorLine: 'Trong bàn đàm phán ngoại giao (phím D), hãy dùng nút Tự Cân Bằng (Make This Work) để tìm phương án hòa ước hoặc liên minh tiết kiệm nhất mà không đánh mất Uy tín.',
+      advisorLine: 'Trong bàn đàm phán ngoại giao (phím D), hãy dùng nút Tự Cân Bằng Điều Khoản để tìm phương án hòa ước hoặc liên minh tiết kiệm nhất mà không đánh mất Uy tín.',
       actionHint: 'Nhấn phím D để mở bàn đàm phán ngoại giao TW:3K.'
     },
     {
       id: 'prebattle_formations',
       stepNumber: 5,
-      title: 'Bày Trận Tiền Chiến & Mệnh Lệnh Đứng Sẵn (0-Micro)',
+      title: 'Bày Trận Tiền Chiến & Mệnh Lệnh Đứng Sẵn',
       highlightTarget: '#tw3kV99FormationsModal',
-      advisorLine: 'Đây là tinh hoa 0-Micro: toàn bộ 8 Trận Pháp (Quy Giáp, Phong Thỉ, Trường Thương...) và 6 Mệnh Lệnh Đứng Sẵn phải được định đoạt trước khi Khai Chiến. Khi trận đấu bắt đầu, tướng sĩ tự động chấp hành.',
+      advisorLine: 'Toàn bộ 8 Trận Pháp (Quy Giáp, Phong Thỉ, Trường Thương...) và 6 Mệnh Lệnh Đứng Sẵn phải được định đoạt trước khi Khai Chiến. Khi trận đấu bắt đầu, tướng sĩ tự động chấp hành.',
       actionHint: 'Nhấn phím F trước trận để chọn Trận Pháp & Mệnh Lệnh cộng hưởng.'
     },
     {
@@ -72,7 +72,7 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     {
       id: 'event_dilemmas',
       stepNumber: 7,
-      title: 'Sự Kiện Cốt Truyện Đa Nhánh (Event Dilemmas)',
+      title: 'Sự Kiện Cốt Truyện Đa Nhánh',
       highlightTarget: '#tw3kV71EventModal',
       advisorLine: 'Xuyên suốt chiến dịch, 12 sự kiện lớn của Tuyết Trung Hãn Đao Hành sẽ xuất hiện với các lựa chọn đa nhánh ảnh hưởng trực tiếp đến Ngân khố, Sĩ khí và Quan hệ phe phái.',
       actionHint: 'Đọc kỹ tác động trước khi ấn định quyết sách.'
@@ -80,25 +80,25 @@ const TW3KTutorialUxHotkeysV104 = (() => {
     {
       id: 'custom_encyclopedia',
       stepNumber: 8,
-      title: 'Custom Battle & Bách Khoa Toàn Thư',
+      title: 'Giao Chiến Tự Do & Bách Khoa Toàn Thư',
       highlightTarget: '#tw3kV103CustomEncyclopediaModal',
-      advisorLine: 'Bất cứ lúc nào, Thế tử có thể nhấn phím E để tra cứu 201 danh tướng, 120 bảo vật, 24 tinh binh hoặc thử nghiệm chiến thuật trong chế độ Custom Battle tự do. Chúc Bắc Lương bách chiến bách thắng!',
+      advisorLine: 'Bất cứ lúc nào, Chúa công có thể nhấn phím E để tra cứu 201 danh tướng, 120 bảo vật, 24 tinh binh hoặc thử nghiệm chiến thuật trong chế độ Giao Chiến Tự Do. Chúc đại nghiệp bách chiến bách thắng!',
       actionHint: 'Nhấn phím E để mở Bách khoa toàn thư hoặc phím H để xem lại hướng dẫn.'
     }
   ];
 
   const STRATEGIC_HOTKEYS_12_V104 = {
     Enter:  { key: 'Enter',  action: 'end_turn',           scope: 'campaign',  label: 'Kết thúc lượt chiến dịch' },
-    ' ':    { key: 'Space',  action: 'toggle_pause_watch', scope: 'battle',    label: 'Tạm dừng / Tiếp tục quan sát Auto-Battle (0-Micro)' },
+    ' ':    { key: 'Space',  action: 'toggle_pause_watch', scope: 'battle',    label: 'Tạm dừng / Tiếp tục quan sát Tự Động Giao Chiến' },
     '1':    { key: '1',      action: 'battle_speed_1x',    scope: 'battle',    label: 'Tốc độ quan sát trận 1×' },
     '2':    { key: '2',      action: 'battle_speed_2x',    scope: 'battle',    label: 'Tốc độ quan sát trận 2×' },
     '3':    { key: '3',      action: 'battle_speed_4x',    scope: 'battle',    label: 'Tốc độ quan sát trận 4×' },
-    f:      { key: 'F',      action: 'open_formations',    scope: 'prebattle', label: 'Mở bảng 8 Trận Pháp & 6 Mệnh Lệnh (v99)' },
-    d:      { key: 'D',      action: 'open_diplomacy',     scope: 'campaign',  label: 'Mở Ngoại giao Make This Work (v101)' },
-    e:      { key: 'E',      action: 'open_encyclopedia',  scope: 'global',    label: 'Mở Bách khoa toàn thư & Custom Battle (v103)' },
+    f:      { key: 'F',      action: 'open_formations',    scope: 'prebattle', label: 'Mở bảng 8 Trận Pháp & 6 Mệnh Lệnh' },
+    d:      { key: 'D',      action: 'open_diplomacy',     scope: 'campaign',  label: 'Mở Ngoại giao Tự Cân Bằng Điều Khoản' },
+    e:      { key: 'E',      action: 'open_encyclopedia',  scope: 'global',    label: 'Mở Bách khoa toàn thư & Giao Chiến Tự Do' },
     c:      { key: 'C',      action: 'open_court',         scope: 'campaign',  label: 'Mở Triều đình & Danh bộ 201 tướng' },
-    m:      { key: 'M',      action: 'toggle_audio_mute',  scope: 'global',    label: 'Bật / Tắt tiếng nhanh Master Audio (v102)' },
-    h:      { key: 'H',      action: 'toggle_tutorial',    scope: 'global',    label: 'Mở / Đóng Hướng dẫn tương tác & Phím tắt (v104)' },
+    m:      { key: 'M',      action: 'toggle_audio_mute',  scope: 'global',    label: 'Bật / Tắt tiếng nhanh Âm Thanh Tổng' },
+    h:      { key: 'H',      action: 'toggle_tutorial',    scope: 'global',    label: 'Mở / Đóng Hướng dẫn tương tác & Phím tắt' },
     Escape: { key: 'Escape', action: 'close_active_modal', scope: 'global',    label: 'Đóng hộp thoại hiện tại' }
   };
 

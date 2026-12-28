@@ -25,7 +25,7 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
     poison_supplies: {
       id: 'poison_supplies', name: 'Đầu Độc Quân Lương',
       networkCost: 30, coverCost: 15,
-      desc: 'Trừ trực tiếp -35 Quân Lương (v64) của toàn bộ quân đoàn phe địch.'
+      desc: 'Trừ trực tiếp -35 Quân Lương của toàn bộ quân đoàn phe địch.'
     },
     sabotage_gates: {
       id: 'sabotage_gates', name: 'Mở Cổng Thành Nội Ứng',

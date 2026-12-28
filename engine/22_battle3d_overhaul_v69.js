@@ -313,7 +313,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
       winner: null,
       moralePlayerDelta: 0,
       moraleEnemyDelta: 0,
-      log: [`⚔ Khai mở Đấu Tướng (Romance Auto-Duel): ${pHero.name} vs ${eHero.name}!`],
+      log: [`⚔ Khai mở Đấu Tướng Tự Động: ${pHero.name} đấu ${eHero.name}!`],
     };
 
     renderControlsHud();
@@ -339,7 +339,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
     }
 
     _duelState.log.push(
-      `Hiệp ${r}: ${p.name} tung chiêu ${p.weapon} gây -${dmgToEnemy} HP; ${e.name} phản kích -${e.hp > 0 ? dmgToPlayer : 0} HP.`
+      `Hiệp ${r}: ${p.name} tung chiêu ${p.weapon} gây -${dmgToEnemy} Sinh Lực; ${e.name} phản kích -${e.hp > 0 ? dmgToPlayer : 0} Sinh Lực.`
     );
 
     if (e.hp <= 0 || p.hp <= 0 || r >= _duelState.maxRounds) {
@@ -401,8 +401,8 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
       attackerCasualtiesFromTowers: 0,
       log: [
         spySabotage
-          ? `🕵 Gián điệp v65 nội ứng phá chốt cửa thành! Cổng thành chỉ còn ${startGateHP}/${maxGateHP} HP (-30%).`
-          : `🏰 Khởi phát Công Thành Chiến 3D: Tường ${maxWallHP} HP · Cổng ${startGateHP} HP · 4 Chòi Cung Tiễn.`,
+          ? `🕵 Gián điệp nội ứng phá chốt cửa thành! Cổng thành chỉ còn ${startGateHP}/${maxGateHP} Sinh Lực (-30%).`
+          : `🏰 Khởi phát Công Thành Chiến 3D: Tường ${maxWallHP} Sinh Lực · Cổng ${startGateHP} Sinh Lực · 4 Chòi Cung Tiễn.`,
       ],
     };
 
@@ -498,7 +498,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
            <span>${_duelState.enemy.name} (${_duelState.enemy.hp}/${_duelState.enemy.maxHp})</span>
            ${_duelState.finished ? `<strong class="tw3k-v69-win">${_duelState.winner === 'player' ? '+18% Sĩ Khí' : '-18% Sĩ Khí'}</strong>` : ''}
          </div>`
-      : `<button type="button" class="tw3k-v69-action" data-v69-duel="1">⚔ Đấu Tướng Tự Động (Romance)</button>`;
+      : `<button type="button" class="tw3k-v69-action" data-v69-duel="1">⚔ Đấu Tướng Tự Động</button>`;
 
     const siegeHtml = _siegeState && BATTLEFIELDS_4[_terrainId].isSiege
       ? `<div class="tw3k-v69-siege-chip">
@@ -512,7 +512,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
     host.innerHTML = `
       <div class="tw3k-v69-bar">
         <div class="tw3k-v69-group">
-          <span class="tw3k-v69-label">ĐỊA HÌNH 4 CHIẾN TRƯỜNG (2.5D CÔNG BÚT):</span>
+          <span class="tw3k-v69-label">ĐỊA HÌNH:</span>
           ${fieldBtns}
         </div>
         <div class="tw3k-v69-group">

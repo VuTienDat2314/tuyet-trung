@@ -372,6 +372,7 @@ const TW3KStrategyV64 = (function createStrategyV64() {
   }
 
   function setArmyStance(armyOrId, stanceId) {
+    if (stanceId === 'encamp') stanceId = 'encampment';
     if (!STANCES[stanceId]) return null;
     let army = null;
     if (typeof armyOrId === 'string' && typeof Campaign !== 'undefined') {
@@ -383,7 +384,21 @@ const TW3KStrategyV64 = (function createStrategyV64() {
     }
     if (!army) return null;
     ensureArmyState(army);
+    const prevStance = army.stanceV64 || 'normal';
+    if (typeof army.movesLeft !== 'number') {
+      army.movesLeft = army.moved ? 0 : 1;
+    }
     army.stanceV64 = stanceId;
+    if (stanceId === 'forced_march' && prevStance !== 'forced_march' && army.movesLeft > 0) {
+      army.movesLeft = Math.min(2, army.movesLeft + 1);
+      army.moved = (army.movesLeft <= 0);
+    } else if (stanceId === 'encampment') {
+      army.movesLeft = 0;
+      army.moved = true;
+    } else if (prevStance === 'forced_march' && stanceId !== 'forced_march') {
+      army.movesLeft = Math.min(1, army.movesLeft);
+      army.moved = (army.movesLeft <= 0);
+    }
     _syncLegacyStanceKey(army);
     army.supplyDelta = computeArmySupplyDelta(army);
     army.stanceModifiers = getStanceModifiers(army);

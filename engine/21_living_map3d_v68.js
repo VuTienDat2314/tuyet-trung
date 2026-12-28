@@ -8,13 +8,13 @@
 
 const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   const VERSION = '68.0';
-  const TREE_COUNT = 600;
+  const TREE_COUNT = 360;
 
   const SEASON_FOLIAGE_PALETTES = {
-    spring: { primary: 0x3f8f5b, accent: 0xf472b6, label: 'Xuân (Tùng Xanh & Hoa Mai)' },
-    summer: { primary: 0x1e6b3a, accent: 0x2d8a4e, label: 'Hạ (Rừng Thẳm Um Tùm)' },
-    autumn: { primary: 0xc2410c, accent: 0xeab308, label: 'Thu (Lá Phong Đỏ & Vàng)' },
-    winter: { primary: 0x335c4d, accent: 0xe2e8f0, label: 'Đông (Tùng Tuyết Phủ Trắng)' }
+    spring: { primary: 0x4f7858, accent: 0xc98a96, label: 'Xuân (Tùng Xanh & Hoa Mai)' },
+    summer: { primary: 0x355c42, accent: 0x476e52, label: 'Hạ (Rừng Thẳm Um Tùm)' },
+    autumn: { primary: 0x9c5a36, accent: 0xb88b44, label: 'Thu (Lá Phong Đỏ & Vàng)' },
+    winter: { primary: 0x485f58, accent: 0xb8c4c2, label: 'Đông (Tùng Tuyết Phủ Trắng)' }
   };
 
   const FACTION_BORDER_COLORS = {
@@ -118,21 +118,35 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
       // Cluster around forested valleys & mountain foothills
       let cx = 60 + rand() * 880;
       let cy = 50 + rand() * 500;
-      // Avoid overlapping city centers
+      let tooClose = false;
+      // Avoid overlapping city centers & labels
       for (const c of cities) {
         const dx = cx - (c.x || 0);
         const dy = cy - (c.y || 0);
-        if (dx * dx + dy * dy < 900) {
-          cx = (cx + 42) % 920 + 40;
+        if (dx * dx + dy * dy < 3136) {
+          cx = (cx + 68) % 880 + 60;
+          cy = (cy + 52) % 490 + 50;
+          const dx2 = cx - (c.x || 0);
+          const dy2 = cy - (c.y || 0);
+          if (dx2 * dx2 + dy2 * dy2 < 3136) {
+            tooClose = true;
+            break;
+          }
         }
       }
+      if (tooClose) continue;
+      if (cities.some((c) => {
+        const dx = cx - (c.x || 0);
+        const dy = cy - (c.y || 0);
+        return dx * dx + dy * dy < 3136;
+      })) continue;
       const pos = _toWorld(cx, cy);
       list.push({
-        id: i,
+        id: list.length,
         x: pos.x,
         y: pos.y,
         z: pos.z,
-        scale: 0.75 + rand() * 0.7,
+        scale: 0.55 + rand() * 0.45,
         rotY: rand() * Math.PI * 2,
         isAccent: (i % 5 === 0)
       });
@@ -265,14 +279,14 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     }
     _rootGroup.add(_citadelGroup);
 
-    // B. 600 Instanced Seasonal Trees (1 draw call for canopies + 1 for trunks)
+    // B. Instanced Seasonal Trees (1 draw call for canopies + 1 for trunks)
     _forestGroup = new THREE.Group();
     _forestGroup.visible = state.layers.forests;
     const pal = SEASON_FOLIAGE_PALETTES[state.currentSeason] || SEASON_FOLIAGE_PALETTES.spring;
-    const trunkGeo = new THREE.CylinderGeometry(0.10, 0.16, 0.9, 5);
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.9 });
-    const canopyGeo = new THREE.ConeGeometry(0.72, 1.75, 6);
-    const canopyMat = new THREE.MeshStandardMaterial({ color: pal.primary, roughness: 0.8 });
+    const trunkGeo = new THREE.CylinderGeometry(0.055, 0.085, 0.48, 5);
+    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x4b3621, roughness: 0.92 });
+    const canopyGeo = new THREE.ConeGeometry(0.38, 0.92, 6);
+    const canopyMat = new THREE.MeshStandardMaterial({ color: pal.primary, roughness: 0.92 });
 
     const trunks = new THREE.InstancedMesh(trunkGeo, trunkMat, state.forestInstances.length);
     const canopies = new THREE.InstancedMesh(canopyGeo, canopyMat, state.forestInstances.length);
@@ -280,13 +294,13 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     const colorObj = new THREE.Color();
 
     state.forestInstances.forEach((tr, i) => {
-      dummy.position.set(tr.x, tr.y + 0.45 * tr.scale, tr.z);
+      dummy.position.set(tr.x, tr.y + 0.24 * tr.scale, tr.z);
       dummy.rotation.set(0, tr.rotY, 0);
       dummy.scale.setScalar(tr.scale);
       dummy.updateMatrix();
       trunks.setMatrixAt(i, dummy.matrix);
 
-      dummy.position.set(tr.x, tr.y + 1.35 * tr.scale, tr.z);
+      dummy.position.set(tr.x, tr.y + 0.72 * tr.scale, tr.z);
       dummy.updateMatrix();
       canopies.setMatrixAt(i, dummy.matrix);
       colorObj.setHex(tr.isAccent ? pal.accent : pal.primary);
@@ -368,7 +382,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     bar.classList.remove('hidden');
     const items = [
       ['citadels', 'Thành Mái Cong'],
-      ['forests', 'Rừng 4 Mùa (600)'],
+      ['forests', 'Rừng 4 Mùa'],
       ['borders', 'Biên Giới 3D'],
       ['siegeVfx', 'Khói Lửa Vây Thành']
     ];

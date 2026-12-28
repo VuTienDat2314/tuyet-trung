@@ -643,7 +643,7 @@
               && balanced.ok && balanced.solvable && balanced.finalEvaluation.accepted && balanced.adjustments.length >= 1
               && impossible.ok && !impossible.solvable && impossible.reason === 'INSUFFICIENT_LEVERAGE'
               && ult.ok && ult.accepted && ult.trustworthinessPenalty === -18
-              && html.includes('Make This Work') && html.includes('Bắc Mãng Vương Đình');
+              && html.includes('Tự Cân Bằng Điều Khoản') && html.includes('Bắc Mãng Vương Đình');
           });
         });
 

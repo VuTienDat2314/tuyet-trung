@@ -309,7 +309,7 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
   function renderMakeThisWorkPanelHtml(balancedRes) {
     const r = balancedRes || state.lastBalancedResult;
     if (!r) {
-      return '<div class="p-4 bg-[#140d0a] border border-[#8c6632] rounded text-[#e8d9bd] text-sm">Chọn phe và điều khoản để kích hoạt đàm phán Make This Work (v101.0).</div>';
+      return '<div class="p-4 bg-[#140d0a] border border-[#8c6632] rounded text-[#e8d9bd] text-sm">Chọn phe và điều khoản để kích hoạt Tự Cân Bằng Điều Khoản.</div>';
     }
     const ev = r.finalEvaluation;
     const adjHtml = r.adjustments.length
@@ -319,7 +319,7 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
     return `<div class="max-w-3xl w-full bg-[#130c0a] border-2 border-[#d4af37] rounded-lg p-5 text-[#f2e6d0] shadow-2xl">
       <div class="flex items-center justify-between border-b border-[#5a3b2c] pb-3 mb-3">
         <div>
-          <h3 class="text-lg font-bold text-[#f3d285]">⚖️ Đàm Phán Ngoại Giao "Make This Work" (v101.0)</h3>
+          <h3 class="text-lg font-bold text-[#f3d285]">⚖️ Đàm Phán Ngoại Giao — Tự Cân Bằng Điều Khoản</h3>
           <div class="text-xs text-[#cbb89d]">Đối tác: ${ev.factionName} • Tính cách: ${ev.personalityTrait}</div>
         </div>
         <span class="px-2.5 py-1 rounded text-xs font-bold ${ev.accepted ? 'bg-emerald-900/70 text-emerald-200 border border-emerald-500' : 'bg-rose-900/70 text-rose-200 border border-rose-500'}">
