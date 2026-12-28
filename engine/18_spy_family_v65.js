@@ -6,6 +6,7 @@
 
 const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
   const VERSION = '65.0';
+  const MICRO_ALLOWED = false;
   const MAX_SPIES = 4;
   const ADOPT_COST = 400;
 
@@ -124,8 +125,11 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
 
   function _getEnemyFactions() {
     const pf = _getCurrentFactionId();
-    const list = ['BL', 'BM', 'LD', 'TS'].filter(f => f !== pf);
-    return list;
+    if (typeof Campaign !== 'undefined' && Array.isArray(Campaign.cities) && Campaign.cities.length) {
+      const owners = [...new Set(Campaign.cities.map(c => c.owner).filter(o => o && o !== pf && o !== 'REBEL'))];
+      if (owners.length) return owners;
+    }
+    return ['BL', 'BM', 'LD', 'TS'].filter(f => f !== pf);
   }
 
   function initFamilyForFaction(factionId) {
@@ -153,7 +157,7 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
   // -------------------------------------------------------------------------
   // UNDERCOVER SPY NETWORK API
   // -------------------------------------------------------------------------
-  function deploySpy(agentName, targetFaction, roleId = 'court_official', loyalty = 82) {
+  function deploySpy(agentName, targetFaction, roleId = 'court_official', loyalty = 82, generalId = null) {
     if (state.spies.length >= MAX_SPIES) return null;
     const pf = _getCurrentFactionId();
     const tf = (targetFaction && targetFaction !== pf) ? targetFaction : _getEnemyFactions()[0];
@@ -161,6 +165,7 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
     const id = `spy_v65_${Date.now()}_${state.spies.length + 1}`;
     const spy = {
       id,
+      generalId: generalId || null,
       name: agentName || `Mật Thám #${state.spies.length + 1}`,
       targetFaction: tf,
       roleId: role.id,
@@ -193,7 +198,8 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
     return spy;
   }
 
-  function executeSpyAction(spyId, actionId) {
+  function executeSpyAction(spyId, rawActionId, targetCityId = null) {
+    const actionId = rawActionId === 'open_gates' ? 'sabotage_gates' : rawActionId;
     const spy = state.spies.find(s => s.id === spyId);
     const act = SPY_ACTIONS[actionId];
     if (!spy || !act || spy.status !== 'active') return { ok: false, reason: 'invalid_spy_or_action' };
@@ -210,22 +216,38 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
       effectSummary = `Mở tầm nhìn quân sự toàn bộ phe ${spy.targetFaction} trong 3 lượt.`;
     } else if (actionId === 'poison_supplies') {
       let affected = 0;
+      let attrited = 0;
       if (typeof Campaign !== 'undefined' && Array.isArray(Campaign.armies)) {
         for (const a of Campaign.armies) {
           if (a.faction === spy.targetFaction) {
             const cur = typeof a.supplies === 'number' ? a.supplies : 85;
             a.supplies = _clamp(cur - 35, 0, 100);
+            if (a.supplies <= 25 && Array.isArray(a.squads)) {
+              for (const sq of a.squads) {
+                if (sq && typeof sq.currentHp === 'number') {
+                  sq.currentHp = Math.max(100, Math.round(sq.currentHp * 0.90));
+                }
+              }
+              attrited++;
+            }
             affected++;
           }
         }
       }
-      effectSummary = `Đầu độc quân lương (-35) tại ${affected} quân đoàn của phe ${spy.targetFaction}.`;
+      effectSummary = `Đầu độc quân lương (-35) tại ${affected} quân đoàn phe ${spy.targetFaction}${attrited ? ` (${attrited} đoàn tiêu hao -10% quân số)` : ''}.`;
     } else if (actionId === 'sabotage_gates') {
+      let targetCity = null;
       if (typeof Campaign !== 'undefined') {
         Campaign.spyGateSabotage = Campaign.spyGateSabotage || {};
         Campaign.spyGateSabotage[spy.targetFaction] = true;
+        if (Array.isArray(Campaign.cities)) {
+          targetCity = (targetCityId ? Campaign.cities.find(c => c.id === targetCityId) : null)
+            || Campaign.cities.find(c => c.owner === spy.targetFaction)
+            || null;
+          if (targetCity) Campaign.spyGateSabotage[targetCity.id] = true;
+        }
       }
-      effectSummary = `Đã mở khóa nội ứng cổng thành phe ${spy.targetFaction} (-30% phòng thủ thành).`;
+      effectSummary = `Nội ứng mở cổng thành ${targetCity ? targetCity.name : spy.targetFaction} (-40% máu cổng ở trận Công Thành 3D tới).`;
     } else if (actionId === 'steal_ancillary') {
       if (typeof Campaign !== 'undefined') {
         Campaign.gold = (Number(Campaign.gold) || 0) + 450;
@@ -233,24 +255,40 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
       effectSummary = `Đánh cắp +450 Bạc và bảo vật từ kho phe ${spy.targetFaction}.`;
     } else if (actionId === 'incite_rebellion') {
       let lostTotal = 0;
-      if (typeof Campaign !== 'undefined' && Array.isArray(Campaign.armies)) {
-        const targetArmy = Campaign.armies.find(a => a.faction === spy.targetFaction);
-        if (targetArmy && Array.isArray(targetArmy.squads)) {
-          for (const sq of targetArmy.squads) {
-            if (sq && typeof sq.currentHp === 'number' && sq.currentHp > 150) {
-              const dmg = Math.max(20, Math.round(sq.currentHp * 0.12));
-              sq.currentHp = Math.max(150, sq.currentHp - dmg);
-              lostTotal += dmg;
+      let targetCity = null;
+      if (typeof Campaign !== 'undefined') {
+        if (Array.isArray(Campaign.cities)) {
+          targetCity = (targetCityId ? Campaign.cities.find(c => c.id === targetCityId) : null)
+            || Campaign.cities.filter(c => c.owner === spy.targetFaction).sort((a, b) => (a.publicOrder ?? 75) - (b.publicOrder ?? 75))[0]
+            || null;
+          if (targetCity) {
+            if (typeof Campaign.ensureCityFields === 'function') Campaign.ensureCityFields(targetCity);
+            targetCity.publicOrder = Math.max(0, (targetCity.publicOrder ?? 70) - 40);
+          }
+        }
+        if (Array.isArray(Campaign.armies)) {
+          const targetArmy = Campaign.armies.find(a => a.faction === spy.targetFaction);
+          if (targetArmy && Array.isArray(targetArmy.squads)) {
+            for (const sq of targetArmy.squads) {
+              if (sq && typeof sq.currentHp === 'number' && sq.currentHp > 150) {
+                const dmg = Math.max(20, Math.round(sq.currentHp * 0.12));
+                sq.currentHp = Math.max(150, sq.currentHp - dmg);
+                lostTotal += dmg;
+              }
             }
           }
         }
       }
-      effectSummary = `Kích động binh biến phe ${spy.targetFaction}, tiêu hao ${lostTotal} binh lực địch.`;
+      effectSummary = `Kích động binh biến tại ${targetCity ? `${targetCity.name} (-40 Dân Tâm, còn ${targetCity.publicOrder})` : spy.targetFaction}, tiêu hao ${lostTotal} binh lực địch.`;
     } else if (actionId === 'assassinate_leader') {
       if (typeof Campaign !== 'undefined') {
         Campaign.courtTrust = _clamp((Number(Campaign.courtTrust) || 60) + 10, 0, 100);
       }
       effectSummary = `Ám sát trọng thần phe ${spy.targetFaction} thành công, gây chấn động nội bộ địch!`;
+    }
+
+    if (typeof Campaign !== 'undefined' && typeof Campaign.log === 'function') {
+      Campaign.log(`🕵 GIÁN ĐIỆP [${act.name}]: ${effectSummary}`, 'bl');
     }
 
     // Check blown cover after risky mission
@@ -362,7 +400,12 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
   // -------------------------------------------------------------------------
   // TURN PROCESSING (COVER/NETWORK GROWTH, TURNCOAT CHECK, AGING & BIRTHS)
   // -------------------------------------------------------------------------
-  function processTurn() {
+  function processTurn(turnKey = null) {
+    const curTurn = turnKey ?? (typeof Campaign !== 'undefined' ? Campaign.turn : null);
+    if (curTurn !== null && state.lastTickTurn === curTurn) {
+      return { activeSpies: state.spies.length, generation: state.generation, skipped: true };
+    }
+    if (curTurn !== null) state.lastTickTurn = curTurn;
     // 1. Spy cover & network progression
     const surviving = [];
     for (const spy of state.spies) {
@@ -371,6 +414,14 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
       spy.turnsDeployed += 1;
       spy.cover = _clamp(spy.cover + role.coverGain, 0, 100);
       spy.network = _clamp(spy.network + role.networkGain, 0, 100);
+      if (spy.cover < 25 && spy.turnsDeployed >= 2 && Math.random() < 0.25) {
+        spy.status = 'captured';
+        state.spyLogs.unshift(`⚠ Bại lộ: Mật thám ${spy.name} tại ${spy.targetFaction} bị bắt giữ do độ Che Giấu thấp!`);
+        if (typeof Campaign !== 'undefined' && typeof Campaign.log === 'function') {
+          Campaign.log(`⚠ GIÁN ĐIỆP BẠI LỘ! Mật thám ${spy.name} tại ${spy.targetFaction} đã bị phát hiện và bắt giữ!`, 'bm');
+        }
+        continue;
+      }
       // Turncoat check when loyalty is critically low (< 25)
       if (spy.loyalty < 25 && spy.turnsDeployed >= 2) {
         spy.status = 'turncoat';
@@ -557,7 +608,7 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
     host.innerHTML = `
       <div class="v65-header">
         <div class="v65-title">
-          <h2>MẠNG LƯỚI MẬT THÁM & GIA PHẢ VƯƠNG PHỦ (v65.0)</h2>
+          <h2>MẠNG LƯỚI MẬT THÁM & GIA PHẢ VƯƠNG PHỦ</h2>
           <p>Gián Điệp Nằm Vùng (Vỏ Bọc & Mạng Lưới) · Cây Gia Phả 3 Đời · Hôn Nhân Chính Trị</p>
         </div>
         <div class="v65-tabs">
@@ -706,12 +757,14 @@ const TW3KSpyFamilyV65 = (function createSpyFamilyV65() {
 
   return {
     VERSION,
+    MICRO_ALLOWED,
     MAX_SPIES,
     ADOPT_COST,
     SPY_ROLES,
     SPY_ACTIONS,
     mount,
     getState,
+    getActiveSpies: () => state.spies.map(s => ({ ...s })),
     openModal,
     closeModal,
     initFamilyForFaction,

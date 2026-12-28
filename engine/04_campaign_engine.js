@@ -500,7 +500,22 @@
         (this.armies || []).forEach(a => { if (typeof a.supplies !== 'number') a.supplies = 100; });
         this.refreshRecruitPool();
         this.initFamilyTree();
-        this.cities.forEach(c => { if (!c.resource) c.resource = CITY_RESOURCE_MAP[c.id] || 'grain'; });
+        this.corruptionRate = 0;
+        this.aiWars = {};
+        this.defectedGenerals = [];
+        this.aiPeacePacts = {};
+        this.aiHegemonTarget = null;
+        this.difficulty = ['normal', 'hard', 'very_hard', 'legendary'].includes(this.difficulty) ? this.difficulty : 'normal';
+        this.cities.forEach((c, idx) => {
+          if (!c.resource) c.resource = CITY_RESOURCE_MAP[c.id] || 'grain';
+          this.ensureCityFields(c, idx);
+        });
+        this.initialCityCounts = {};
+        this.cities.forEach(c => {
+          if (c.owner && c.owner !== 'REBEL') {
+            this.initialCityCounts[c.owner] = (this.initialCityCounts[c.owner] || 0) + 1;
+          }
+        });
         this.renderAll();
         if (showPicker) this.openFactionSelectModal(true);
       },
@@ -544,6 +559,16 @@
         return true;
       },
 
+      getDifficultyConfig(diffId = this.difficulty) {
+        const table = {
+          normal:    { id: 'normal',    name: 'Thường',      aiIncomeMult: 1.0,  aiUpkeepMult: 1.0,  aiBattleMorale: 0,  diploPenalty: 0,   playerPoDelta: 0,  autoSaveEachTurn: false },
+          hard:      { id: 'hard',      name: 'Khó',         aiIncomeMult: 1.15, aiUpkeepMult: 1.0,  aiBattleMorale: 6,  diploPenalty: -5,  playerPoDelta: 0,  autoSaveEachTurn: false },
+          very_hard: { id: 'very_hard', name: 'Cực Khó',     aiIncomeMult: 1.30, aiUpkeepMult: 0.85, aiBattleMorale: 12, diploPenalty: -10, playerPoDelta: 0,  autoSaveEachTurn: false },
+          legendary: { id: 'legendary', name: 'Huyền Thoại', aiIncomeMult: 1.45, aiUpkeepMult: 0.85, aiBattleMorale: 16, diploPenalty: -12, playerPoDelta: -3, autoSaveEachTurn: true  }
+        };
+        return table[diffId] || table.normal;
+      },
+
       evaluateQuickDeal({ targetId, treaty, offerGold = 0, offerFood = 0, offerItem = '', offerCityId = '' }) {
         const pf = this.playerFaction;
         const st = this.diplo[targetId] || 'truce';
@@ -568,7 +593,8 @@
         const itemPts = offerItem ? 22 : 0;
         const cityPts = offerCityId ? 36 : 0;
 
-        const score = base + powerBonus + trustBonus + goldPts + foodPts + itemPts + cityPts;
+        const diffPen = this.getDifficultyConfig().diploPenalty || 0;
+        const score = base + powerBonus + trustBonus + goldPts + foodPts + itemPts + cityPts + diffPen;
         return { score, accepted: score >= 0, base, powerBonus, trustBonus, sweetener: goldPts + foodPts + itemPts + cityPts };
       },
 
@@ -648,6 +674,222 @@
         this.trustworthiness = Math.min(100, (this.trustworthiness ?? 100) + 4);
         this.renderAll();
         return true;
+      },
+
+      declareWarOn(targetId, isManual = true) {
+        if (!targetId || targetId === 'REBEL') return { ok: false, reason: 'invalid_target' };
+        const pf = this.playerFaction;
+        if (targetId === pf) return { ok: false, reason: 'self_target' };
+        if (!this.diplo) this.diplo = {};
+        if (!this.aiWars) this.aiWars = {};
+        const tName = FACTIONS[targetId]?.shortName || FACTIONS[targetId]?.name || targetId;
+        const pName = FACTIONS[pf]?.shortName || pf;
+        const prevStatus = this.diplo[targetId] || 'neutral';
+        const hasNap = (this.nonAggressionPacts?.[targetId] || 0) > 0;
+        let trustPenalty = 0;
+
+        if (prevStatus === 'ally' || prevStatus === 'truce' || hasNap) {
+          trustPenalty = 25;
+          this.trustworthiness = Math.max(0, (this.trustworthiness ?? 100) - 25);
+          if (typeof TW3KDiplomacyMakeThisWorkV101 !== 'undefined' && typeof TW3KDiplomacyMakeThisWorkV101.adjustTrustworthiness === 'function') {
+            try { TW3KDiplomacyMakeThisWorkV101.adjustTrustworthiness(-25, `Phá ước tuyên chiến ${targetId}`); } catch (_) {}
+          }
+          this.log(`⚠ BỘI ƯỚC NGOẠI GIAO! Phá hiệp ước với ${tName} làm tụt -25 Uy Tín (còn ${this.trustworthiness}/100)!`, 'bm');
+        }
+
+        this.diplo[targetId] = 'war';
+        this.tradePartners = (this.tradePartners || []).filter(f => f !== targetId);
+        this.vassals = (this.vassals || []).filter(f => f !== targetId);
+        this.vassalGuarantees = (this.vassalGuarantees || []).filter(f => f !== targetId);
+        if (this.nonAggressionPacts) delete this.nonAggressionPacts[targetId];
+        if (Array.isArray(this.perTurnDeals)) {
+          this.perTurnDeals = this.perTurnDeals.filter(d => d.partnerId !== targetId);
+        }
+
+        const joined = [];
+        const callerSet = new Set();
+        (this.vassals || []).forEach(v => { if (v !== targetId && v !== pf) callerSet.add(v); });
+        Object.entries(this.diplo || {}).forEach(([fid, st]) => {
+          if (fid !== pf && fid !== targetId && st === 'ally') callerSet.add(fid);
+        });
+        callerSet.forEach(allyFid => {
+          if (this.cities.some(c => c.owner === allyFid)) {
+            this.aiWars[allyFid] = targetId;
+            joined.push(FACTIONS[allyFid]?.shortName || allyFid);
+          }
+        });
+
+        this.log(
+          `${isManual ? 'TUYÊN CHIẾN!' : 'KHAI CHIẾN!'} ${pName} phát hịch chinh phạt ${tName}.`,
+          'bm'
+        );
+        if (joined.length > 0) {
+          this.log(`⚔ CHƯ HẦU & ĐỒNG MINH THAM CHIẾN! ${joined.join(', ')} lập tức tham chiến cùng ${pName} đánh ${tName}!`, 'bl');
+        }
+        this.renderAll();
+        if (typeof window !== 'undefined') {
+          window.TW3KHudV58?.sync?.();
+        }
+        return { ok: true, targetId, trustPenalty, alliesJoined: [...callerSet] };
+      },
+
+      executeMultiClauseDeal(proposal = {}) {
+        const pf = this.playerFaction;
+        const targetId = proposal.targetFaction || proposal.targetId;
+        const clauses = Array.isArray(proposal.clauses) ? proposal.clauses : [];
+        if (!targetId || !FACTIONS[targetId] || targetId === pf) {
+          return { ok: false, reason: 'invalid_target' };
+        }
+        if (!clauses.length) {
+          return { ok: false, reason: 'empty_clauses' };
+        }
+        const tName = FACTIONS[targetId]?.shortName || FACTIONS[targetId]?.name || targetId;
+        if (!this.diplo) this.diplo = {};
+        if (!Array.isArray(this.tradePartners)) this.tradePartners = [];
+        if (!Array.isArray(this.vassals)) this.vassals = [];
+        if (!Array.isArray(this.perTurnDeals)) this.perTurnDeals = [];
+        if (!this.nonAggressionPacts) this.nonAggressionPacts = {};
+
+        const lumpGoldCost = clauses
+          .filter(c => c.id === 'offer_gold_once')
+          .reduce((s, c) => s + Math.max(0, Math.round(Number(c.amount) || 0)), 0);
+        if (lumpGoldCost > this.gold) {
+          return { ok: false, reason: 'insufficient_gold' };
+        }
+        const hasCede = clauses.some(c => c.id === 'ceding_territory');
+        let cedeCity = null;
+        if (hasCede) {
+          const cid = proposal.cedeCityId || clauses.find(c => c.id === 'ceding_territory')?.cityId;
+          cedeCity = this.cities.find(c => c.id === cid && c.owner === pf && !c.isCapital)
+            || this.cities.find(c => c.owner === pf && !c.isCapital);
+          if (!cedeCity) return { ok: false, reason: 'no_cedable_city' };
+        }
+
+        const summary = [];
+        for (const cl of clauses) {
+          const amt = Math.max(0, Math.round(Number(cl.amount) || 0));
+          switch (cl.id) {
+            case 'peace_treaty':
+              this.diplo[targetId] = 'truce';
+              if (this.aiWars) {
+                Object.keys(this.aiWars).forEach(k => { if (this.aiWars[k] === targetId) delete this.aiWars[k]; });
+              }
+              summary.push('Đình Chiến');
+              break;
+            case 'non_aggression':
+              this.nonAggressionPacts[targetId] = 10;
+              if (this.diplo[targetId] === 'war') this.diplo[targetId] = 'truce';
+              summary.push('Bất Xâm Phạm (10 lượt)');
+              break;
+            case 'trade_agreement':
+              if (this.diplo[targetId] === 'war') this.diplo[targetId] = 'truce';
+              if (!this.tradePartners.includes(targetId)) this.tradePartners.push(targetId);
+              summary.push('Thông Thương');
+              break;
+            case 'military_alliance':
+              this.diplo[targetId] = 'ally';
+              summary.push('Đồng Minh Quân Sự');
+              break;
+            case 'demand_vassal':
+              this.diplo[targetId] = 'ally';
+              if (!this.vassals.includes(targetId)) this.vassals.push(targetId);
+              summary.push('Xưng Thần Chư Hầu');
+              break;
+            case 'offer_gold_once':
+              if (amt > 0) {
+                this.gold = Math.max(0, this.gold - amt);
+                summary.push(`Tặng ${amt} Bạc`);
+              }
+              break;
+            case 'demand_gold_once':
+              if (amt > 0) {
+                this.gold += amt;
+                summary.push(`Thu ${amt} Bạc`);
+              }
+              break;
+            case 'offer_gold_per_turn':
+              if (amt > 0) {
+                this.perTurnDeals.push({
+                  id: `deal_gout_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                  partnerId: targetId,
+                  goldDelta: -amt,
+                  foodDelta: 0,
+                  turnsLeft: 10,
+                  label: `Cống ${amt} Bạc/lượt cho ${tName}`
+                });
+                summary.push(`Cống ${amt} Bạc/lượt (10 lượt)`);
+              }
+              break;
+            case 'demand_gold_per_turn':
+              if (amt > 0) {
+                this.perTurnDeals.push({
+                  id: `deal_gin_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                  partnerId: targetId,
+                  goldDelta: amt,
+                  foodDelta: 0,
+                  turnsLeft: 10,
+                  label: `Thu ${amt} Bạc/lượt từ ${tName}`
+                });
+                summary.push(`Thu ${amt} Bạc/lượt (10 lượt)`);
+              }
+              break;
+            case 'offer_food_per_turn':
+              if (amt > 0) {
+                this.perTurnDeals.push({
+                  id: `deal_fout_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                  partnerId: targetId,
+                  goldDelta: 0,
+                  foodDelta: -amt,
+                  turnsLeft: 10,
+                  label: `Cấp ${amt} Lương/lượt cho ${tName}`
+                });
+                summary.push(`Cấp ${amt} Lương/lượt (10 lượt)`);
+              }
+              break;
+            case 'demand_food_per_turn':
+              if (amt > 0) {
+                this.perTurnDeals.push({
+                  id: `deal_fin_${Date.now()}_${Math.floor(Math.random() * 999)}`,
+                  partnerId: targetId,
+                  goldDelta: 0,
+                  foodDelta: amt,
+                  turnsLeft: 10,
+                  label: `Thu ${amt} Lương/lượt từ ${tName}`
+                });
+                summary.push(`Thu ${amt} Lương/lượt (10 lượt)`);
+              }
+              break;
+            case 'political_marriage':
+              if (!this.familyTree) this.familyTree = { rulerId: null, heirId: null, generation: 1, marriages: [] };
+              if (!Array.isArray(this.familyTree.marriages)) this.familyTree.marriages = [];
+              this.familyTree.marriages.push({ partnerFaction: targetId, turn: this.turn });
+              this.trustworthiness = Math.min(100, (this.trustworthiness ?? 100) + 4);
+              summary.push('Hôn Nhân Chính Trị');
+              break;
+            case 'ceding_territory':
+              if (cedeCity) {
+                cedeCity.owner = targetId;
+                if (Array.isArray(cedeCity.minorSettlements)) {
+                  cedeCity.minorSettlements.forEach(m => { if (m.owner === pf) m.owner = targetId; });
+                }
+                summary.push(`Nhượng thành ${cedeCity.name}`);
+              }
+              break;
+            default:
+              break;
+          }
+        }
+
+        if (summary.length > 0) {
+          this.log(`🖋 ĐÓNG ẤN NGOẠI GIAO với ${tName}: ${summary.join(' • ')}.`, 'bl');
+        }
+        this.renderAll();
+        if (typeof window !== 'undefined') {
+          window.TW3KHudV58?.sync?.();
+          window.TW3KMap3DV59?.syncEntities3D?.();
+          window.TW3KMap3DV59?.updateBorderTexture?.();
+        }
+        return { ok: true, targetId, summary };
       },
 
       issueUltimatum(opts) {
@@ -1016,6 +1258,53 @@
         return defected;
       },
 
+      getIdleGeneralsForSpy() {
+        const pf = this.playerFaction;
+        const leaderId = this.getFactionInfo(pf)?.leaderId;
+        const busy = new Set();
+        if (leaderId) busy.add(leaderId);
+        (this.armies || []).filter(a => a.faction === pf).forEach(a => {
+          (a.squads || []).forEach(sq => { if (sq.general && sq.general !== 'none') busy.add(sq.general); });
+        });
+        if (typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.getActiveSpies === 'function') {
+          TW3KSpyFamilyV65.getActiveSpies().forEach(s => { if (s.generalId) busy.add(s.generalId); });
+        }
+        const candIds = [...new Set([...(this.recruitPool || []), ...(this.recruitedGuests || [])])];
+        return candIds
+          .filter(id => id && id !== 'none' && !busy.has(id) && GENERALS[id])
+          .map(id => ({ id, name: GENERALS[id].name, title: GENERALS[id].title || 'Tướng Lĩnh' }));
+      },
+
+      deployRealSpy(genId, targetFaction, roleId = 'court_official') {
+        if (typeof TW3KSpyFamilyV65 === 'undefined' || typeof TW3KSpyFamilyV65.deploySpy !== 'function') return null;
+        const g = GENERALS[genId];
+        if (!g) return null;
+        const sat = (typeof TW3KCourtOathswornV75 !== 'undefined' && TW3KCourtOathswornV75.getSatisfaction)
+          ? TW3KCourtOathswornV75.getSatisfaction(genId)
+          : (this.generalStats?.[genId]?.satisfaction ?? 80);
+        const spy = TW3KSpyFamilyV65.deploySpy(g.name, targetFaction, roleId, sat, genId);
+        if (spy) {
+          this.recruitPool = (this.recruitPool || []).filter(id => id !== genId);
+          this.log(`🕵 PHÁI GIÁN ĐIỆP: Đã cài tướng ${g.name} (${spy.roleName}) trà trộn vào ${FACTIONS[spy.targetFaction]?.shortName || spy.targetFaction}!`, 'bl');
+          this.renderAll();
+          if (typeof window !== 'undefined') window.TW3KHudV58?.sync?.();
+        }
+        return spy;
+      },
+
+      executeRealSpyAction(spyId, actionId, targetCityId = null) {
+        if (typeof TW3KSpyFamilyV65 === 'undefined' || typeof TW3KSpyFamilyV65.executeSpyAction !== 'function') {
+          return { ok: false, reason: 'spy_module_missing' };
+        }
+        const res = TW3KSpyFamilyV65.executeSpyAction(spyId, actionId, targetCityId);
+        this.renderAll();
+        if (typeof window !== 'undefined') {
+          window.TW3KHudV58?.sync?.();
+          window.TW3KMap3DV59?.syncEntities3D?.();
+        }
+        return res;
+      },
+
       generateAiDiplomaticOffer(forceCheck) {
         if (this.finished) return null;
         if (!forceCheck && this.turn - (this.lastAiDiploTurn || 0) < 2) return null;
@@ -1029,11 +1318,16 @@
           const fCities = this.cities.filter(c => c.owner === f).length;
           const st = this.diplo[f] || 'neutral';
           const fName = FACTIONS[f]?.shortName || f;
-          if (st === 'war' && fCities <= 2 && myCityCount >= fCities + 1) {
+          const strat = (typeof TW3KAINarrativeAdvisorV71 !== 'undefined' && typeof TW3KAINarrativeAdvisorV71.computeStrategicOrders === 'function')
+            ? TW3KAINarrativeAdvisorV71.computeStrategicOrders(this, f)
+            : null;
+          if (st === 'war' && (strat?.shouldSueForPeace || (fCities <= 2 && myCityCount >= fCities + 1))) {
+            const pGold = strat?.peaceOffer?.gold || 240;
+            const pFood = strat?.peaceOffer?.food || 180;
             offer = {
-              faction: f, type: 'peace_tribute', gold: 220,
+              faction: f, type: 'peace_tribute', gold: pGold, food: pFood,
               tag: `Sứ Giả Cầu Hòa — ${fName}`,
-              desc: `${fName} thế cùng lực kiệt (còn ${fCities} thành), phái sứ giả dâng 220 Bạc xin đình chiến lập hòa ước!`
+              desc: `${fName} suy yếu (còn ${fCities} thành), chủ động phái sứ giả dâng ${pGold} Bạc & ${pFood} Lương xin lập Hòa Ước!`
             };
             break;
           }
@@ -1084,7 +1378,8 @@
           if (offer.type === 'peace_tribute') {
             this.diplo[offer.faction] = 'neutral';
             this.gold += offer.gold;
-            this.log(`Chấp thuận cầu hòa của ${fName}, nhận +${offer.gold} Bạc chiến phí!`, 'bl');
+            this.food += (offer.food || 0);
+            this.log(`Chấp thuận cầu hòa của ${fName}, nhận +${offer.gold} Bạc${offer.food ? `, +${offer.food} Lương` : ''} chiến phí!`, 'bl');
           } else if (offer.type === 'trade') {
             if (!this.tradePartners.includes(offer.faction)) this.tradePartners.push(offer.faction);
             this.trustworthiness = Math.min(100, (this.trustworthiness ?? 100) + 4);
@@ -1214,7 +1509,7 @@
         }
       },
 
-      ensureCityFields(c) {
+      ensureCityFields(c, idx = 0) {
         if (typeof c.publicOrder !== 'number') c.publicOrder = 78;
         if (typeof c.marketLvl !== 'number') c.marketLvl = 1;
         if (typeof c.wallLvl !== 'number') c.wallLvl = c.isCapital ? 2 : 1;
@@ -1231,7 +1526,77 @@
             ];
           }
         }
+        if (!Array.isArray(c.minorSettlements) || c.minorSettlements.length === 0) {
+          if (typeof TW3KCommanderyEconomyV74 !== 'undefined' && typeof TW3KCommanderyEconomyV74.buildMinorSettlementsForCity === 'function') {
+            c.minorSettlements = TW3KCommanderyEconomyV74.buildMinorSettlementsForCity(c, idx);
+          } else {
+            c.minorSettlements = [
+              { id: `${c.id}_minor_0`, cityId: c.id, name: `Ruộng Lúa ${c.name}`, type: 'farmland', label: 'Ruộng Lúa', icon: '🌾', owner: c.owner, foodBonus: 70, goldBonus: 35, tier: 1, offsetX: -34, offsetY: 24 }
+            ];
+          }
+        }
         return c;
+      },
+
+      captureMinorSettlementById(cityId, minorId, armyId = null) {
+        const pf = this.playerFaction;
+        const city = (this.cities || []).find(c => c.id === cityId);
+        if (!city) return { ok: false, reason: 'city_not_found' };
+        this.ensureCityFields(city);
+        const minor = (city.minorSettlements || []).find(m => m.id === minorId);
+        if (!minor) return { ok: false, reason: 'minor_not_found' };
+        if (minor.owner === pf) return { ok: false, reason: 'already_owned' };
+
+        const armies = Array.isArray(this.armies) ? this.armies : [];
+        let army = armyId ? armies.find(a => a.id === armyId && a.faction === pf) : null;
+        if (!army && this.selectedArmyId) {
+          army = armies.find(a => a.id === this.selectedArmyId && a.faction === pf) || null;
+        }
+        const canReach = (a) => {
+          if (!a) return false;
+          const ml = (typeof a.movesLeft === 'number') ? a.movesLeft : (a.moved ? 0 : 1);
+          if (ml <= 0) return false;
+          if (a.cityId === city.id) return true;
+          const origin = (this.cities || []).find(c => c.id === a.cityId);
+          return Boolean(origin && Array.isArray(origin.links) && origin.links.includes(city.id));
+        };
+        if (!canReach(army)) {
+          army = armies.find(a => a.faction === pf && canReach(a)) || null;
+        }
+        if (!army) {
+          this.log(`Cần có quân đoàn còn lượt hành quân đứng tại hoặc sát ${city.name} để chiếm ${minor.name}.`, 'info');
+          return { ok: false, reason: 'no_army_in_range' };
+        }
+        const st = army.stanceV64 || army.stance || 'normal';
+        if (st === 'encamp' || st === 'encampment') {
+          this.log(`Không thể đánh chiếm huyện phụ khi quân đoàn đang ở thế Hạ Trại.`, 'info');
+          return { ok: false, reason: 'encamped' };
+        }
+        const prevOwner = minor.owner;
+        if (prevOwner && prevOwner !== 'REBEL' && this.diplo?.[prevOwner] === 'ally') {
+          this.log(`${minor.name} thuộc đồng minh ${FACTIONS[prevOwner]?.shortName || prevOwner}! Không thể chiếm khi đang kết minh.`, 'info');
+          return { ok: false, reason: 'ally' };
+        }
+        if (prevOwner && prevOwner !== 'REBEL' && this.diplo?.[prevOwner] !== 'war') {
+          this.declareWarOn(prevOwner, false);
+        }
+
+        minor.owner = pf;
+        const curMoves = (typeof army.movesLeft === 'number') ? army.movesLeft : (army.moved ? 0 : 1);
+        army.movesLeft = Math.max(0, curMoves - 1);
+        army.moved = (army.movesLeft <= 0);
+        const spoilsGold = Math.round((minor.goldBonus || 0) * 0.5);
+        const spoilsFood = Math.round((minor.foodBonus || 0) * 0.5);
+        this.gold += spoilsGold;
+        this.food += spoilsFood;
+        const prevName = prevOwner === 'REBEL' ? 'Quân Khởi Nghĩa' : (FACTIONS[prevOwner]?.shortName || prevOwner);
+        this.log(`⚔ CHIẾM HUYỆN PHỤ! ${army.name} đánh chiếm [${minor.name}] từ tay ${prevName} (+${spoilsGold} Bạc, +${spoilsFood} Lương chiến lợi phẩm).`, 'bl');
+        this.renderAll();
+        if (typeof window !== 'undefined') {
+          window.TW3KHudV58?.sync?.();
+          window.TW3KMap3DV59?.syncEntities3D?.();
+        }
+        return { ok: true, cityId, minorId, minor, prevOwner, spoilsGold, spoilsFood };
       },
 
       getAvailableCourtGenerals() {
@@ -1932,14 +2297,26 @@
       },
 
       calcCorruption() {
+        const courtCorrRed = (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getCourtBonuses === 'function')
+          ? (TW3KCourtOathswornV75.getCourtBonuses().corruptionReductionPct || 0)
+          : 0;
+        const legacyPm = this.courtPositions?.primeMinister ? 12 : 0;
+        const extraCourt = Math.max(0, courtCorrRed - legacyPm);
+        if (typeof TW3KCommanderyEconomyV74 !== 'undefined' && typeof TW3KCommanderyEconomyV74.computeCampaignCorruptionRate === 'function') {
+          const baseEff = TW3KCommanderyEconomyV74.computeCampaignCorruptionRate(this).effectivePct;
+          const pct = Math.max(0, Math.min(60, baseEff - extraCourt));
+          this.corruptionRate = pct;
+          return pct;
+        }
         const pf = this.playerFaction;
         const myCities = this.cities.filter(c => c.owner === pf);
-        const base = Math.max(0, (myCities.length - 3) * 5);
-        const pmRed = this.courtPositions?.primeMinister ? 15 : 0;
+        const base = Math.min(60, Math.max(0, (myCities.length - 3) * 5));
+        const pmRed = Math.max(legacyPm, courtCorrRed);
         const admins = this.courtPositions?.administrators || {};
         const activeAdminCount = myCities.filter(c => admins[c.id]).length;
         const greedyAdmins = myCities.filter(c => admins[c.id] && this.getGeneralTraits(admins[c.id]).includes('greedy')).length;
-        const adminRed = activeAdminCount * 4 - greedyAdmins * 2;
+        const adminRed = activeAdminCount * 5 - greedyAdmins * 2;
+        const civicRed = myCities.reduce((s, c) => s + Math.max(0, ((c.postLvl || 1) - 1) * 4), 0);
         const refRed = (this.unlockedReforms || []).includes('thuong_dao') ? 8 : 0;
         const resCounts = this.getOwnedResources(pf);
         const copperRed = (resCounts.copper_mine || 0) * 4;
@@ -1951,7 +2328,9 @@
         const impCorrDelta = this.getImperialFavorStatus().corrDelta || 0;
         const fTier = this.getFactionMechanicTier(pf);
         const mechCorr = fTier?.corrDelta || 0;
-        return Math.max(0, Math.min(55, base - pmRed - adminRed - refRed - copperRed - metalAsgnRed - councilCorrRed - thuongAmRed - masterCorrRed + impCorrDelta + mechCorr));
+        const pct = Math.max(0, Math.min(60, base - pmRed - adminRed - civicRed - refRed - copperRed - metalAsgnRed - councilCorrRed - thuongAmRed - masterCorrRed + impCorrDelta + mechCorr));
+        this.corruptionRate = pct;
+        return pct;
       },
 
       calcPrestige() {
@@ -3861,8 +4240,13 @@
         const fifthSectTaxMult = (this.fifthSectInfluence ?? 40) >= 60 ? 1.08 : 1.0;
         const luckMult = this.getRecklessLuckStatus ? (this.getRecklessLuckStatus().taxMult || 1.0) : 1.0;
         const alBonus = this.getAlignmentBonuses ? this.getAlignmentBonuses() : { taxMult: 1.0, foodMult: 1.0, upkeepMult: 1.0 };
-        const goldIn = Math.round(rawGold * taxTier.taxMult * dqInfo.taxMult * tcBonus.taxMult * bmCourt.taxMult * fifthSectTaxMult * luckMult * alBonus.taxMult * sea.goldProdMult * courtMult * refGoldMult * pmTaxMult * mechTaxMult * impTaxMult * (1 - corruptionPct / 100)) + courtBonus + allyCount * allyTier.goldPerAlly + tradeIncome + vassalTribute + resGoldBonus + dealGoldNet;
-        const foodIn = Math.round(rawFood * taxTier.foodMult * dqInfo.foodMult * bmCourt.foodMult * alBonus.foodMult * sea.foodProdMult * refFoodMult * (1 + (mbEco.foodBonus || 0)) * (pf === 'TS' && (this.factionMeter || 0) >= 75 ? 1.15 : 1.0)) + allyCount * allyTier.foodPerAlly + resFoodBonus + dealFoodNet;
+        const courtB = (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getCourtBonuses === 'function')
+          ? TW3KCourtOathswornV75.getCourtBonuses()
+          : { taxBonusPct: 0, nationalFoodBonus: 0, upkeepReductionPct: 0, totalSalary: 0 };
+        const courtTaxMult = 1 + (courtB.taxBonusPct || 0) / 100;
+        const courtUpkeepMult = 1 - Math.min(0.25, (courtB.upkeepReductionPct || 0) / 100);
+        const goldIn = Math.round(rawGold * taxTier.taxMult * dqInfo.taxMult * tcBonus.taxMult * bmCourt.taxMult * fifthSectTaxMult * luckMult * alBonus.taxMult * sea.goldProdMult * courtMult * refGoldMult * pmTaxMult * mechTaxMult * impTaxMult * courtTaxMult * (1 - corruptionPct / 100)) + courtBonus + allyCount * allyTier.goldPerAlly + tradeIncome + vassalTribute + resGoldBonus + dealGoldNet;
+        const foodIn = Math.round(rawFood * taxTier.foodMult * dqInfo.foodMult * bmCourt.foodMult * alBonus.foodMult * sea.foodProdMult * refFoodMult * (1 + (mbEco.foodBonus || 0)) * (pf === 'TS' && (this.factionMeter || 0) >= 75 ? 1.15 : 1.0)) + allyCount * allyTier.foodPerAlly + resFoodBonus + dealFoodNet + (courtB.nationalFoodBonus || 0) * 10;
         let extraCountyGold = 0, extraCountyFood = 0;
         (this.cities || []).forEach(c => {
           this.ensureCityFields(c);
@@ -3884,12 +4268,28 @@
         const navalUpkeep = this.navalFleetActive ? 45 : 0;
         const riverPortCount = this.navalFleetActive ? myCities.filter(c => this.isRiverPort(c.id)).length : 0;
         const riverTradeBonus = riverPortCount * 65;
-        const goldUpkeep = Math.round((regularSquads * 35 + captainSquads * 18) * refUpkeepMult * gcUpkeepMult * horseUpkeepMult * mechUpkeepMult * lanDaUpkeepMult * tcBonus.upkeepMult * bmCourt.upkeepMult * alBonus.upkeepMult) + generalSalaries + navalUpkeep;
-        const foodUpkeep = Math.round(totalSquads * 55 * sea.foodUpkeepMult * refWinterMult);
+        const goldUpkeep = Math.round((regularSquads * 42 + captainSquads * 22) * refUpkeepMult * gcUpkeepMult * horseUpkeepMult * mechUpkeepMult * lanDaUpkeepMult * tcBonus.upkeepMult * bmCourt.upkeepMult * alBonus.upkeepMult * courtUpkeepMult) + generalSalaries + navalUpkeep + (courtB.totalSalary || 0);
+        const foodUpkeep = Math.round(totalSquads * 66 * sea.foodUpkeepMult * refWinterMult);
         const tribeTrib = this.getTribeTributeTotals ? this.getTribeTributeTotals() : { gold: 0, food: 0 };
-        const finalGoldIn = goldIn + extraCountyGold + riverTradeBonus + tribeTrib.gold;
-        const finalFoodIn = foodIn + extraCountyFood + tribeTrib.food;
-        return { goldNet: finalGoldIn - goldUpkeep, foodNet: finalFoodIn - foodUpkeep, goldIn: finalGoldIn, foodIn: finalFoodIn, foodUpkeep, corruptionPct, resGoldBonus, resFoodBonus, tradeIncome, taxTier, generalSalaries };
+        let minorGold = 0, minorFood = 0;
+        if (typeof TW3KCommanderyEconomyV74 !== 'undefined' && typeof TW3KCommanderyEconomyV74.computeMinorSettlementYields === 'function') {
+          const my = TW3KCommanderyEconomyV74.computeMinorSettlementYields(this.cities, pf);
+          minorGold = my.gold || 0;
+          minorFood = my.food || 0;
+        } else {
+          (this.cities || []).forEach(c => {
+            (c.minorSettlements || []).forEach(m => {
+              if (m && m.owner === pf) {
+                const mult = Math.max(1, Number(m.tier) || 1);
+                minorGold += (m.goldBonus || 0) * mult;
+                minorFood += (m.foodBonus || 0) * mult;
+              }
+            });
+          });
+        }
+        const finalGoldIn = goldIn + extraCountyGold + minorGold + riverTradeBonus + tribeTrib.gold;
+        const finalFoodIn = foodIn + extraCountyFood + minorFood + tribeTrib.food;
+        return { goldNet: finalGoldIn - goldUpkeep, foodNet: finalFoodIn - foodUpkeep, goldIn: finalGoldIn, foodIn: finalFoodIn, foodUpkeep, corruptionPct, corruptionRate: corruptionPct, minorGold, minorFood, resGoldBonus, resFoodBonus, tradeIncome, taxTier, generalSalaries };
       },
 
       moveArmyTo(army, targetCity) {
@@ -3930,6 +4330,9 @@
             this.log(`Không thể công thành khi đang ở thế Hạ Trại.`, 'info');
             this.renderAll();
             return;
+          }
+          if (defenderFaction !== pf && defenderFaction !== 'REBEL' && this.diplo[defenderFaction] !== 'war') {
+            this.declareWarOn(defenderFaction, false);
           }
           this.openSiegeChoiceModal(army, targetCity, defenderFaction, enemyArmy);
         } else {
@@ -4398,13 +4801,24 @@
         if (this.finished) return;
 
         const eco = this.calcEconomy();
+        this.corruptionRate = eco.corruptionPct;
+        if (typeof TW3KCommanderyEconomyV74 !== 'undefined' && typeof TW3KCommanderyEconomyV74.syncCampaignEconomyTurn === 'function') {
+          TW3KCommanderyEconomyV74.syncCampaignEconomyTurn(this, eco);
+        }
         this.gold = Math.max(0, this.gold + eco.goldNet);
         this.food = Math.max(0, this.food + eco.foodNet);
 
         const pf = this.playerFaction;
-        const pName = FACTIONS[pf].shortName;
-        if (this.food <= 0) {
-          this.log(`CẢNH BÁO: Cạn kiệt quân lương! Toàn quân ${pName} hao hụt 12% quân số.`, 'bm');
+        const pName = FACTIONS[pf]?.shortName || pf;
+        const isFamine = this.food <= 0;
+        if (isFamine) {
+          this.log(`NẠN ĐÓI HOÀNH HÀNH! Kho lương cạn kiệt khiến Dân Tâm toàn quốc tụt -15, quân đoàn ngừng hồi quân và hao hụt 12% quân số!`, 'bm');
+          for (const c of this.cities) {
+            if (c.owner === pf) {
+              this.ensureCityFields(c);
+              c.publicOrder = Math.max(0, c.publicOrder - 15);
+            }
+          }
           for (const a of this.armies) {
             if (a.faction === pf) {
               for (const sq of a.squads) {
@@ -4556,7 +4970,11 @@
           this.perTurnDeals = this.perTurnDeals.filter(d => {
             if (this.diplo[d.partnerId] === 'war') return false;
             d.turnsLeft = (d.turnsLeft || 1) - 1;
-            return d.turnsLeft > 0;
+            if (d.turnsLeft <= 0) {
+              this.log(`Hiệp ước định kỳ [${d.label || d.partnerId}] đã mãn hạn.`, 'info');
+              return false;
+            }
+            return true;
           });
         }
         if (this.nonAggressionPacts) {
@@ -4621,7 +5039,7 @@
           const growthRate = c.publicOrder < 30 ? -0.02 : (0.024 + ((c.farmLvl || 1) - 1) * 0.014 + (hasAdmin ? 0.012 : 0)) * (seaNow.id === 'winter' ? 0.45 : 1.0);
           c.population = Math.max(30000, Math.min(450000, Math.round(c.population * (1 + growthRate))));
           if (hasAdmin) c.publicOrder = Math.min(100, c.publicOrder + 6);
-          else if (c.population > 260000) c.publicOrder = Math.max(0, c.publicOrder - 3);
+          else if (c.population > 180000) c.publicOrder = Math.max(0, c.publicOrder - 4);
         });
 
         this.turn++;
@@ -4656,12 +5074,19 @@
           this.generateSpringCouncil();
           this.log('Mùa Xuân sang năm mới: nhận +1 Điểm Quốc Sách & triệu tập Hội Đồng Triều Chính Mùa Xuân!', 'bl');
         }
-        // Update Public Order (Trị An) for player cities
+        // Update Public Order (Trị An) for player cities (includes war exhaustion)
+        const activeWarCount = Object.entries(this.diplo || {}).filter(([f, st]) => f !== pf && st === 'war' && this.cities.some(ct => ct.owner === f)).length;
+        const warExhaustion = Math.min(6, activeWarCount * 2);
+        const diffCfgTurn = this.getDifficultyConfig();
+        const prevSeasonId = (this.turn > 1) ? ['spring', 'summer', 'autumn', 'winter'][(this.turn - 2) % 4] : sea.id;
+        if (sea.id !== prevSeasonId && typeof TW3KAudioMixerV94 !== 'undefined' && typeof TW3KAudioMixerV94.playEventCue === 'function') {
+          try { TW3KAudioMixerV94.playEventCue('season_change'); } catch (_) {}
+        }
         for (const c of this.cities) {
           if (c.owner !== pf) continue;
           this.ensureCityFields(c);
           const hasGarrison = this.armies.some(a => a.faction === pf && a.cityId === c.id);
-          const delta = 2 + (c.wallLvl - 1) * 4 + (c.postLvl - 1) * 3 + (hasGarrison ? 6 : 0) + (this.unlockedReforms.includes('thuong_dao') ? 4 : 0) - (sea.id === 'winter' ? 4 : 0);
+          const delta = 1 + (c.wallLvl - 1) * 4 + (c.postLvl - 1) * 3 + (hasGarrison ? 6 : 0) + (this.unlockedReforms.includes('thuong_dao') ? 4 : 0) - (sea.id === 'winter' ? 4 : 0) - warExhaustion + (diffCfgTurn.playerPoDelta || 0);
           c.publicOrder = Math.max(0, Math.min(100, c.publicOrder + delta));
           if (c.publicOrder < 25) {
             this.gold = Math.max(0, this.gold - 100);
@@ -4669,10 +5094,42 @@
             this.log(`BẤT ỔN TRỊ AN tại ${c.name} (${c.publicOrder}/100)! Hao hụt -100 Bạc, -80 Lương — hãy nâng Tường Thành/Dịch Trạm hoặc đóng quân!`, 'bm');
           }
         }
+        // Real Rebellion Spawn: any city with publicOrder < 20 spawns a live REBEL army
+        for (const c of this.cities) {
+          this.ensureCityFields(c);
+          if (c.publicOrder < 20 && c.owner !== 'REBEL') {
+            const hasRebel = this.armies.some(a => a.faction === 'REBEL' && (a.targetCityId === c.id || a.cityId === c.id));
+            if (!hasRebel) {
+              const rebelArmy = {
+                id: `army_rebel_${c.id}_${this.turn}`,
+                name: `Quân Khởi Nghĩa ${c.name}`,
+                faction: 'REBEL',
+                cityId: c.id,
+                targetCityId: c.id,
+                spawnTurn: this.turn,
+                moved: true,
+                movesLeft: 0,
+                stance: 'march',
+                squads: [
+                  { id: `reb_sq1_${c.id}_${this.turn}`, name: 'Nghĩa Binh Đao Khiên', type: 'infantry', general: 'none', gambit: 'charge', currentHp: 900, countScale: 0.9 },
+                  { id: `reb_sq2_${c.id}_${this.turn}`, name: 'Nghĩa Binh Trường Thương', type: 'spear', general: 'none', gambit: 'hold', currentHp: 850, countScale: 0.85 },
+                  { id: `reb_sq3_${c.id}_${this.turn}`, name: 'Nghĩa Binh Cung Thủ', type: 'archer', general: 'none', gambit: 'hold', currentHp: 620, countScale: 0.8 }
+                ]
+              };
+              this.armies.push(rebelArmy);
+              c.publicOrder = Math.min(100, c.publicOrder + 18);
+              this.log(`🔥 NỔI LOẠN TẠI ${c.name}! Dân Tâm tụt dưới 20% — Đạo [${rebelArmy.name}] đã nổi dậy sát thành và sẽ công kích ở lượt sau!`, 'bm');
+              if (typeof TW3KAudioMixerV94 !== 'undefined' && typeof TW3KAudioMixerV94.playEventCue === 'function') {
+                try { TW3KAudioMixerV94.playEventCue('rebellion'); } catch (_) {}
+              }
+            }
+          }
+        }
         for (const a of this.armies) {
           const st = a.stanceV64 || a.stance || 'normal';
           a.movesLeft = (st === 'forced_march') ? 2 : ((st === 'encampment' || st === 'encamp') ? 0 : 1);
           a.moved = (a.movesLeft <= 0);
+          if (a.faction === pf && isFamine) continue;
           const curC = this.cities.find(c => c.id === a.cityId);
           if (curC && curC.owner === a.faction) {
             const tiersV61 = (typeof window !== 'undefined' && window.TW3KDiploCivicV61?.getCityTiers) ? window.TW3KDiploCivicV61.getCityTiers()?.[curC.id] : null;
@@ -4706,7 +5163,65 @@
 
         this.log(`Sang Năm ${this.getYear()} — ${sea.name}. ${sea.rule}`, 'info');
 
-        // Autonomous 4-Faction AI Turn (Reinforce, AI-vs-AI Expansion & Player Counter-Attack)
+        // Rebel Armies attack their target city on the next turn
+        const activeRebels = this.armies.filter(a => a.faction === 'REBEL' && (a.spawnTurn || 0) < this.turn);
+        for (const rb of activeRebels) {
+          const tCity = this.cities.find(c => c.id === (rb.targetCityId || rb.cityId));
+          if (!tCity || tCity.owner === 'REBEL') continue;
+          const atkPow = (rb.squads || []).reduce((s, sq) => s + (sq.currentHp || 0), 0);
+          const defArmy = this.armies.find(a => a.faction === tCity.owner && a.cityId === tCity.id);
+          if (tCity.owner === pf) {
+            if (defArmy) {
+              const hasBattleUI = typeof App !== 'undefined' && typeof App.launchCampaignBattle === 'function'
+                && typeof document !== 'undefined' && document.getElementById('battleModal');
+              if (hasBattleUI) {
+                this.log(`🔥 ${rb.name} công kích ${tCity.name}! Quân đồn trú xuất chiến trấn áp!`, 'bm');
+                App.launchCampaignBattle({
+                  turn: this.turn,
+                  title: `Trấn Áp Khởi Nghĩa Tại ${tCity.name}`,
+                  playerFaction: pf,
+                  attackerFaction: 'REBEL',
+                  enemyFaction: 'REBEL',
+                  blArmyId: defArmy.id,
+                  bmArmyId: rb.id,
+                  cityId: tCity.id,
+                  weather: sea.weather,
+                  terrains: CITY_TERRAINS[tCity.terrainKey] || CITY_TERRAINS.hill_fort,
+                  blSquads: this.enrichSquadsForBattle(defArmy.squads),
+                  bmSquads: rb.squads.map(sq => ({ ...sq }))
+                });
+                return;
+              }
+              const defPow = (defArmy.squads || []).reduce((s, sq) => s + (sq.currentHp || 0), 0);
+              if (atkPow > defPow * 1.1) {
+                this.armies = this.armies.filter(a => a.id !== defArmy.id);
+                tCity.owner = 'REBEL';
+                rb.cityId = tCity.id;
+                this.log(`🔥 QUÂN KHỞI NGHĨA CHIẾM THÀNH! ${rb.name} đánh bại đồn trú, chiếm giữ ${tCity.name}!`, 'bm');
+              } else {
+                this.armies = this.armies.filter(a => a.id !== rb.id);
+                defArmy.squads.forEach(sq => { sq.currentHp = Math.max(120, Math.round(sq.currentHp * 0.85)); });
+                this.log(`Đã dẹp tan ${rb.name} tại ${tCity.name}!`, 'bl');
+              }
+            } else {
+              tCity.owner = 'REBEL';
+              rb.cityId = tCity.id;
+              this.log(`🔥 QUÂN KHỞI NGHĨA CHIẾM THÀNH! ${tCity.name} bỏ trống phòng thủ nên rơi vào tay ${rb.name}!`, 'bm');
+            }
+          } else {
+            const defPow = defArmy ? (defArmy.squads || []).reduce((s, sq) => s + (sq.currentHp || 0), 0) : 1600;
+            if (atkPow >= defPow) {
+              if (defArmy) this.armies = this.armies.filter(a => a.id !== defArmy.id);
+              tCity.owner = 'REBEL';
+              rb.cityId = tCity.id;
+              this.log(`🔥 KHỞI NGHĨA THÀNH CÔNG: ${rb.name} đánh chiếm ${tCity.name}!`, 'info');
+            } else {
+              this.armies = this.armies.filter(a => a.id !== rb.id);
+            }
+          }
+        }
+
+        // Autonomous AI Turn (Reinforce, AI-vs-AI Expansion & Player Counter-Attack)
         const aiFactions = Object.keys(FACTIONS).filter(fid => fid !== pf);
         for (const fid of aiFactions) {
           const fInfo = FACTIONS[fid];
@@ -4714,7 +5229,8 @@
           if (ownedCities.length === 0) continue;
           const fArmies = this.armies.filter(a => a.faction === fid);
 
-          // 1. AI Auto-Recruit / Respawn Garrison at Capital if wiped out
+          // 1. AI Auto-Recruit / Respawn Garrison at Capital if wiped out (scaled by difficulty)
+          const aiScale = diffCfgTurn.aiIncomeMult || 1.0;
           const capCity = ownedCities.find(c => c.id === fInfo.capitalId) || ownedCities[0];
           if (fArmies.length === 0 && capCity && !this.armies.some(a => a.cityId === capCity.id)) {
             this.armies.push({
@@ -4725,34 +5241,66 @@
               moved: false,
               stance: 'march',
               squads: [
-                { id: `ai_sq1_${Date.now()}`, name: `Bộ Binh ${fInfo.shortName}`, type: 'infantry', general: 'none', gambit: 'charge', currentHp: 1350, countScale: 1.0 },
-                { id: `ai_sq2_${Date.now()}`, name: `Trường Thương ${fInfo.shortName}`, type: 'spear', general: 'none', gambit: 'hold', currentHp: 1250, countScale: 1.0 },
-                { id: `ai_sq3_${Date.now()}`, name: `Kỵ Binh ${fInfo.shortName}`, type: 'heavy_cav', general: 'none', gambit: 'flank', currentHp: 1150, countScale: 1.0 }
+                { id: `ai_sq1_${Date.now()}`, name: `Bộ Binh ${fInfo.shortName}`, type: 'infantry', general: 'none', gambit: 'charge', currentHp: Math.round(1350 * aiScale), countScale: 1.0 },
+                { id: `ai_sq2_${Date.now()}`, name: `Trường Thương ${fInfo.shortName}`, type: 'spear', general: 'none', gambit: 'hold', currentHp: Math.round(1250 * aiScale), countScale: 1.0 },
+                { id: `ai_sq3_${Date.now()}`, name: `Kỵ Binh ${fInfo.shortName}`, type: 'heavy_cav', general: 'none', gambit: 'flank', currentHp: Math.round(1150 * aiScale), countScale: 1.0 }
               ]
             });
             this.log(`TIN TÌNH BÁO: ${fInfo.shortName} vừa chiêu mộ tân quân tại ${capCity.name}!`, 'info');
             continue;
-          } else if (fArmies.length > 0 && fArmies[0].squads.length < 4 && this.turn % 2 === 0) {
+          } else if (fArmies.length > 0 && fArmies[0].squads.length < (aiScale >= 1.3 ? 5 : 4) && this.turn % 2 === 0) {
             fArmies[0].squads.push({
               id: `ai_rep_${fid}_${Date.now()}`,
               name: `Tăng Viện ${fInfo.shortName}`,
               type: this.turn % 4 === 0 ? 'heavy_cav' : 'infantry',
               general: 'none',
               gambit: 'charge',
-              currentHp: 1250,
+              currentHp: Math.round(1250 * aiScale),
               countScale: 1.0
             });
           }
 
-          // 2. AI Movement: Attack player OR expand against rival AI factions
-          const activeArmy = fArmies.find(a => a.cityId !== fInfo.capitalId) || fArmies[0];
+          // 2. AI Movement: 4-tier strategic AI (coalition containment, capital retreat, pincer, dynamic attack)
+          const strat = (typeof TW3KAINarrativeAdvisorV71 !== 'undefined' && typeof TW3KAINarrativeAdvisorV71.computeStrategicOrders === 'function')
+            ? TW3KAINarrativeAdvisorV71.computeStrategicOrders(this, fid)
+            : null;
+          if (strat?.shouldCoalition && strat.hegemonFactionId && this.aiHegemonTarget !== strat.hegemonFactionId) {
+            this.aiHegemonTarget = strat.hegemonFactionId;
+            const hName = FACTIONS[strat.hegemonFactionId]?.shortName || strat.hegemonFactionId;
+            this.log(`⚖ LIÊN MINH KÌM CHÂN! ${hName} dẫn đầu thiên hạ — các phe AI lân cận tạm hòa hoãn để kiềm chế ${hName}!`, 'info');
+          }
+          if (strat?.shouldCoalition && strat.hegemonFactionId) {
+            this.aiWars = this.aiWars || {};
+            this.aiWars[fid] = strat.hegemonFactionId;
+          }
+
+          // Priority A: retreat to defend threatened capital or last <= 2 cities
+          if (strat?.retreatCityId) {
+            const retCity = this.cities.find(c => c.id === strat.retreatCityId);
+            const helperArmy = retCity && fArmies.find(a => a.cityId !== retCity.id && (retCity.links || []).includes(a.cityId));
+            if (helperArmy && retCity && !fArmies.some(a => a.cityId === retCity.id)) {
+              helperArmy.cityId = retCity.id;
+              this.log(`🛡 ${fInfo.shortName} điều ${helperArmy.name} hồi quân về cứu viện ${retCity.name}!`, 'info');
+              continue;
+            }
+          }
+
+          // Priority B: coordinate pincer onto weakest reachable city when >= 2 armies
+          let activeArmy = fArmies.find(a => a.cityId !== fInfo.capitalId) || fArmies[0];
+          if (strat?.pincerTargetId && fArmies.length >= 2) {
+            const pTarget = this.cities.find(c => c.id === strat.pincerTargetId);
+            const adjArmies = pTarget ? fArmies.filter(a => (pTarget.links || []).includes(a.cityId)) : [];
+            if (adjArmies.length >= 1) {
+              activeArmy = adjArmies[0];
+            }
+          }
           if (!activeArmy) continue;
           const fromCity = this.cities.find(c => c.id === activeArmy.cityId);
           if (!fromCity) continue;
           const neighbors = fromCity.links.map(id => this.cities.find(c => c.id === id)).filter(Boolean);
 
           const playerNeighbor = (this.diplo[fid] !== 'ally' && (this.diplo[fid] === 'war' || this.turn % 2 === 1))
-            ? neighbors.find(c => c.owner === pf)
+            ? ((strat?.pincerTargetId && neighbors.find(c => c.id === strat.pincerTargetId && c.owner === pf)) || neighbors.find(c => c.owner === pf))
             : null;
 
           if (playerNeighbor) {
@@ -4794,13 +5342,15 @@
             }
           }
 
-          // AI-vs-AI dynamic warfare between rival NPC factions
-          const rivalAiCity = neighbors.find(c => c.owner !== fid && c.owner !== pf);
-          if (rivalAiCity && this.turn % 2 === 0) {
+          // AI-vs-AI dynamic warfare between rival NPC factions (prioritize call-to-arms target)
+          const warTargetFid = this.aiWars?.[fid];
+          const warTargetCity = warTargetFid ? neighbors.find(c => c.owner === warTargetFid) : null;
+          const rivalAiCity = warTargetCity || neighbors.find(c => c.owner !== fid && c.owner !== pf);
+          if (rivalAiCity && (warTargetCity || this.turn % 2 === 0)) {
             const rivalDef = this.armies.find(a => a.faction === rivalAiCity.owner && a.cityId === rivalAiCity.id);
             const atkPower = activeArmy.squads.reduce((acc, sq) => acc + sq.currentHp, 0);
             const defPower = rivalDef ? rivalDef.squads.reduce((acc, sq) => acc + sq.currentHp, 0) : 2600;
-            const prevOwnerName = (FACTIONS[rivalAiCity.owner] || FACTIONS.BM).shortName;
+            const prevOwnerName = rivalAiCity.owner === 'REBEL' ? 'Quân Khởi Nghĩa' : (FACTIONS[rivalAiCity.owner] || FACTIONS.BM).shortName;
             if (atkPower >= defPower * 0.95) {
               if (rivalDef) this.armies = this.armies.filter(a => a.id !== rivalDef.id);
               rivalAiCity.owner = fid;
@@ -4812,6 +5362,12 @@
         }
 
         if (this.turn % 2 === 0) this.refreshRecruitPool();
+        if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.syncCampaignTurn === 'function') {
+          TW3KCourtOathswornV75.syncCampaignTurn(this);
+        }
+        if (typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.processTurn === 'function') {
+          TW3KSpyFamilyV65.processTurn(this.turn);
+        }
         this.processDefections();
         this.checkCampaignEnd();
         this.renderAll();
@@ -4821,6 +5377,9 @@
         }
         this.checkStoryEvents();
         if (!this.finished) this.generateAiDiplomaticOffer(false);
+        if (diffCfgTurn.autoSaveEachTurn && typeof TW3KUnifiedSaveFinaleV85 !== 'undefined' && typeof TW3KUnifiedSaveFinaleV85.saveUnifiedSlot === 'function') {
+          try { TW3KUnifiedSaveFinaleV85.saveUnifiedSlot('legendary_autosave'); } catch (_) {}
+        }
       },
 
       showToast(msg) {

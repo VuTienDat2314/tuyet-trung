@@ -27,7 +27,7 @@ function createWindow() {
     height: 1080,
     minWidth: 1280,
     minHeight: 720,
-    title: 'Tuyết Trung Hãn Đao Hành — TW:3K Desktop Edition v72.0 Grand Finale',
+    title: 'Tuyết Trung Hãn Đao Hành — Đại Chiến Lược Cổ Trang',
     backgroundColor: '#14110e',
     autoHideMenuBar: true,
     webPreferences: {
@@ -40,34 +40,51 @@ function createWindow() {
 }
 
 ipcMain.handle('tw3k:save-file', async (_e, name, jsonText) => {
-  const dir = getSavesDir();
-  const slot = sanitizeSlot(name);
-  const target = path.join(dir, `${slot}.json`);
-  const tmp = path.join(dir, `${slot}.json.tmp`);
-  const bak = path.join(dir, `${slot}.json.bak`);
-  if (fs.existsSync(target)) {
-    try { fs.copyFileSync(target, bak); } catch (_) {}
+  try {
+    const dir = getSavesDir();
+    const slot = sanitizeSlot(name);
+    const target = path.join(dir, `${slot}.json`);
+    const tmp = path.join(dir, `${slot}.json.tmp`);
+    const bak = path.join(dir, `${slot}.json.bak`);
+    const content = String(jsonText || '{}');
+    if (fs.existsSync(target)) {
+      try { fs.copyFileSync(target, bak); } catch (_) {}
+    }
+    fs.writeFileSync(tmp, content, 'utf8');
+    fs.renameSync(tmp, target);
+    return { ok: true, slot, path: target, savesDir: dir, bytes: Buffer.byteLength(content, 'utf8') };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'save_failed' };
   }
-  fs.writeFileSync(tmp, String(jsonText || '{}'), 'utf8');
-  fs.renameSync(tmp, target);
-  return { ok: true, slot, path: target, bytes: Buffer.byteLength(String(jsonText || '{}'), 'utf8') };
 });
 
 ipcMain.handle('tw3k:load-file', async (_e, name) => {
-  const dir = getSavesDir();
-  const slot = sanitizeSlot(name);
-  const target = path.join(dir, `${slot}.json`);
-  const bak = path.join(dir, `${slot}.json.bak`);
-  for (const candidate of [target, bak]) {
-    if (fs.existsSync(candidate)) {
-      try {
-        const text = fs.readFileSync(candidate, 'utf8');
-        JSON.parse(text);
-        return { ok: true, slot, data: text, fromBackup: candidate === bak };
-      } catch (_) {}
+  try {
+    const dir = getSavesDir();
+    const slot = sanitizeSlot(name);
+    const target = path.join(dir, `${slot}.json`);
+    const bak = path.join(dir, `${slot}.json.bak`);
+    for (const candidate of [target, bak]) {
+      if (fs.existsSync(candidate)) {
+        try {
+          const text = fs.readFileSync(candidate, 'utf8');
+          JSON.parse(text);
+          return { ok: true, slot, data: text, fromBackup: candidate === bak, savesDir: dir };
+        } catch (_) {}
+      }
     }
+    return { ok: false, slot, reason: 'not_found', savesDir: dir };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'load_failed' };
   }
-  return { ok: false, slot, reason: 'not_found' };
+});
+
+ipcMain.handle('tw3k:get-saves-dir', async () => {
+  try {
+    return { ok: true, savesDir: getSavesDir() };
+  } catch (err) {
+    return { ok: false, error: err && err.message ? err.message : 'dir_failed' };
+  }
 });
 
 ipcMain.handle('tw3k:list-saves', async () => {

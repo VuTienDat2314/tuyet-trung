@@ -129,7 +129,9 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
           owner: c.owner,
           income: c.income,
           order: c.order,
-          defense: c.defense
+          publicOrder: Number.isFinite(c.publicOrder) ? c.publicOrder : 78,
+          defense: c.defense,
+          minorSettlements: Array.isArray(c.minorSettlements) ? c.minorSettlements.map((m) => ({ ...m })) : []
         }))
       : null;
 
@@ -144,6 +146,25 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
         gold: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.gold)) ? Campaign.gold : 2500,
         food: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.food)) ? Campaign.food : 1200,
         playerFaction: (typeof Campaign !== 'undefined' && Campaign && Campaign.playerFaction) ? Campaign.playerFaction : 'BL',
+        difficulty: (typeof Campaign !== 'undefined' && Campaign && Campaign.difficulty) ? Campaign.difficulty : 'normal',
+        trustworthiness: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.trustworthiness)) ? Campaign.trustworthiness : 100,
+        corruptionRate: (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.corruptionRate)) ? Campaign.corruptionRate : 0,
+        diplo: (typeof Campaign !== 'undefined' && Campaign && Campaign.diplo) ? { ...Campaign.diplo } : {},
+        tradePartners: (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.tradePartners)) ? [...Campaign.tradePartners] : [],
+        vassals: (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.vassals)) ? [...Campaign.vassals] : [],
+        vassalGuarantees: (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.vassalGuarantees)) ? [...Campaign.vassalGuarantees] : [],
+        nonAggressionPacts: (typeof Campaign !== 'undefined' && Campaign && Campaign.nonAggressionPacts) ? { ...Campaign.nonAggressionPacts } : {},
+        perTurnDeals: (typeof Campaign !== 'undefined' && Campaign && Array.isArray(Campaign.perTurnDeals)) ? Campaign.perTurnDeals.map((d) => ({ ...d })) : [],
+        spyGateSabotage: (typeof Campaign !== 'undefined' && Campaign && Campaign.spyGateSabotage) ? { ...Campaign.spyGateSabotage } : {},
+        battlePairCounts: (typeof Campaign !== 'undefined' && Campaign && Campaign.battlePairCounts) ? { ...Campaign.battlePairCounts } : {},
+        oathswornPairs: (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getOathswornPairs === 'function')
+          ? TW3KCourtOathswornV75.getOathswornPairs()
+          : [],
+        courtState: (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.exportSaveData === 'function') ? TW3KCourtOathswornV75.exportSaveData() : null,
+        activeSpies: (typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.getActiveSpies === 'function')
+          ? TW3KSpyFamilyV65.getActiveSpies()
+          : [],
+        spyState: (typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.exportSaveData === 'function') ? TW3KSpyFamilyV65.exportSaveData() : null,
         armies: savedArmies,
         citiesOwner: savedCities
       },
@@ -199,6 +220,31 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
         if (Number.isFinite(p.campaign.gold)) Campaign.gold = p.campaign.gold;
         if (Number.isFinite(p.campaign.food)) Campaign.food = p.campaign.food;
         if (p.campaign.playerFaction) Campaign.playerFaction = p.campaign.playerFaction;
+        if (p.campaign.difficulty) Campaign.difficulty = p.campaign.difficulty;
+        if (Number.isFinite(p.campaign.trustworthiness)) Campaign.trustworthiness = p.campaign.trustworthiness;
+        if (Number.isFinite(p.campaign.corruptionRate)) Campaign.corruptionRate = p.campaign.corruptionRate;
+        if (p.campaign.diplo && typeof p.campaign.diplo === 'object') Campaign.diplo = { ...p.campaign.diplo };
+        if (Array.isArray(p.campaign.tradePartners)) Campaign.tradePartners = [...p.campaign.tradePartners];
+        if (Array.isArray(p.campaign.vassals)) Campaign.vassals = [...p.campaign.vassals];
+        if (Array.isArray(p.campaign.vassalGuarantees)) Campaign.vassalGuarantees = [...p.campaign.vassalGuarantees];
+        if (p.campaign.nonAggressionPacts && typeof p.campaign.nonAggressionPacts === 'object') {
+          Campaign.nonAggressionPacts = { ...p.campaign.nonAggressionPacts };
+        }
+        if (Array.isArray(p.campaign.perTurnDeals)) {
+          Campaign.perTurnDeals = p.campaign.perTurnDeals.map((d) => ({ ...d }));
+        }
+        if (p.campaign.spyGateSabotage && typeof p.campaign.spyGateSabotage === 'object') {
+          Campaign.spyGateSabotage = { ...p.campaign.spyGateSabotage };
+        }
+        if (p.campaign.battlePairCounts && typeof p.campaign.battlePairCounts === 'object') {
+          Campaign.battlePairCounts = { ...p.campaign.battlePairCounts };
+        }
+        if (p.campaign.courtState && typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.importSaveData === 'function') {
+          try { TW3KCourtOathswornV75.importSaveData(p.campaign.courtState); } catch (_) {}
+        }
+        if (p.campaign.spyState && typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.importSaveData === 'function') {
+          try { TW3KSpyFamilyV65.importSaveData(p.campaign.spyState); } catch (_) {}
+        }
         if (Array.isArray(p.campaign.citiesOwner) && Array.isArray(Campaign.cities)) {
           for (const sc of p.campaign.citiesOwner) {
             const liveCity = Campaign.cities.find((c) => c.id === sc.id);
@@ -206,9 +252,16 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
               if (sc.owner) liveCity.owner = sc.owner;
               if (Number.isFinite(sc.income)) liveCity.income = sc.income;
               if (Number.isFinite(sc.order)) liveCity.order = sc.order;
+              if (Number.isFinite(sc.publicOrder)) liveCity.publicOrder = sc.publicOrder;
               if (Number.isFinite(sc.defense)) liveCity.defense = sc.defense;
+              if (Array.isArray(sc.minorSettlements)) {
+                liveCity.minorSettlements = sc.minorSettlements.map((m) => ({ ...m }));
+              }
             }
           }
+        }
+        if (typeof TW3KDiplomacyMakeThisWorkV101 !== 'undefined' && typeof TW3KDiplomacyMakeThisWorkV101.setTrustworthiness === 'function' && Number.isFinite(Campaign.trustworthiness)) {
+          try { TW3KDiplomacyMakeThisWorkV101.setTrustworthiness(Math.round(Campaign.trustworthiness - 50)); } catch (_) {}
         }
         if (Array.isArray(p.campaign.armies) && p.campaign.armies.length > 0 && Array.isArray(Campaign.armies)) {
           const restoredIds = new Set(p.campaign.armies.map((a) => a.id));
@@ -241,10 +294,36 @@ const TW3KUnifiedSaveFinaleV85 = (() => {
       // Rehydrate in-memory states for v70 & v73-v79 immediately from restored localStorage (v85.1 audit fix)
       const rehydratedCount = rehydrateAllSubsystems();
 
+      // Apply authoritative unified snapshots AFTER rehydrate so stale localStorage never clobbers them
+      if (typeof Campaign !== 'undefined' && Campaign && p.campaign) {
+        if (p.campaign.spyGateSabotage && typeof p.campaign.spyGateSabotage === 'object') {
+          Campaign.spyGateSabotage = { ...p.campaign.spyGateSabotage };
+        }
+        if (p.campaign.battlePairCounts && typeof p.campaign.battlePairCounts === 'object') {
+          Campaign.battlePairCounts = { ...p.campaign.battlePairCounts };
+        }
+        if ((p.campaign.courtState || Array.isArray(p.campaign.oathswornPairs)) && typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.importSaveData === 'function') {
+          try {
+            TW3KCourtOathswornV75.importSaveData({
+              ...(p.campaign.courtState || {}),
+              ...(Array.isArray(p.campaign.oathswornPairs) ? { oathswornPairs: p.campaign.oathswornPairs } : {})
+            });
+          } catch (_) {}
+        }
+        if ((p.campaign.spyState || Array.isArray(p.campaign.activeSpies)) && typeof TW3KSpyFamilyV65 !== 'undefined' && typeof TW3KSpyFamilyV65.importSaveData === 'function') {
+          try {
+            const spyPayload = { ...(p.campaign.spyState || {}) };
+            if (Array.isArray(p.campaign.activeSpies)) spyPayload.spies = p.campaign.activeSpies.map((s) => ({ ...s }));
+            TW3KSpyFamilyV65.importSaveData(spyPayload);
+          } catch (_) {}
+        }
+      }
+
       // Re-sync live registries after restore
       try { if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll(); } catch (_) {}
       try { if (typeof window !== 'undefined' && window.TW3KHudV58?.sync) window.TW3KHudV58.sync(); } catch (_) {}
       try { if (typeof window !== 'undefined' && window.TW3KMap3DV59?.syncEntities3D) window.TW3KMap3DV59.syncEntities3D(); } catch (_) {}
+      try { if (typeof window !== 'undefined' && window.TW3KMap3DV59?.updateBorderTexture) window.TW3KMap3DV59.updateBorderTexture(); } catch (_) {}
 
       // Re-sync live registries after restore
       try { if (typeof TW3KPortraits201CompleteV81 !== 'undefined') TW3KPortraits201CompleteV81.bindAll201Portraits(); } catch (_) {}

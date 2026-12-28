@@ -9,7 +9,156 @@
 const TW3KCommanderyEconomyV74 = (function createTw3kCommanderyEconomyV74() {
   'use strict';
 
+  const MICRO_ALLOWED = false;
   const STORAGE_KEY = 'tw3k_commandery_economy_v74';
+
+  const MINOR_SETTLEMENT_CATALOG = {
+    farmland:   { type: 'farmland',   label: 'Ruộng Lúa',   icon: '🌾', foodBonus: 42, goldBonus: 20 },
+    iron_mine:  { type: 'iron_mine',  label: 'Mỏ Sắt',      icon: '⛏',  foodBonus: 0,  goldBonus: 58 },
+    trade_port: { type: 'trade_port', label: 'Thương Cảng', icon: '⚓', foodBonus: 10, goldBonus: 66 },
+    forge:      { type: 'forge',      label: 'Lò Rèn',      icon: '🔥', foodBonus: 0,  goldBonus: 55 },
+    tea_house:  { type: 'tea_house',  label: 'Trà Phố',     icon: '🍵', foodBonus: 12, goldBonus: 52 },
+  };
+
+  const MINOR_TYPE_ORDER = ['farmland', 'iron_mine', 'trade_port', 'forge', 'tea_house'];
+
+  function _pickMinorTypeForCity(city, slot) {
+    const res = String(city?.resource || '').toLowerCase();
+    const ter = String(city?.terrainKey || '').toLowerCase();
+    if (slot === 0) {
+      if (res.includes('grain') || res.includes('food')) return 'farmland';
+      if (res.includes('salt') || res.includes('iron') || res.includes('copper')) return 'iron_mine';
+      if (res.includes('port') || res.includes('trade')) return 'trade_port';
+      if (res.includes('silk') || res.includes('tea')) return 'tea_house';
+      if (ter.includes('siege') || ter.includes('fort')) return 'forge';
+      return 'farmland';
+    }
+    if (res.includes('salt') || res.includes('iron')) return 'forge';
+    if (res.includes('port') || res.includes('trade')) return 'tea_house';
+    if (res.includes('grain')) return 'iron_mine';
+    return 'trade_port';
+  }
+
+  function buildMinorSettlementsForCity(city, idx = 0) {
+    if (!city || !city.id) return [];
+    const count = (city.isCapital || idx % 2 === 0) ? 2 : 1;
+    const offsets = [
+      { ox: -34, oy: 24 },
+      { ox: 36,  oy: -22 },
+    ];
+    const list = [];
+    for (let k = 0; k < count; k++) {
+      let type = _pickMinorTypeForCity(city, k);
+      if (k === 1 && list[0] && list[0].type === type) {
+        type = MINOR_TYPE_ORDER[(idx + k + 2) % MINOR_TYPE_ORDER.length];
+      }
+      const cat = MINOR_SETTLEMENT_CATALOG[type] || MINOR_SETTLEMENT_CATALOG.farmland;
+      const off = offsets[k] || offsets[0];
+      const cx = Number.isFinite(city.x) ? city.x : 500;
+      const cy = Number.isFinite(city.y) ? city.y : 300;
+      const clampedX = Math.max(28, Math.min(960, cx + off.ox));
+      const clampedY = Math.max(42, Math.min(555, cy + off.oy));
+      list.push({
+        id: `${city.id}_minor_${k}`,
+        cityId: city.id,
+        name: `${cat.label} ${city.name}`,
+        type: cat.type,
+        label: cat.label,
+        icon: cat.icon,
+        owner: city.owner,
+        foodBonus: cat.foodBonus,
+        goldBonus: cat.goldBonus,
+        tier: city.isCapital ? 2 : 1,
+        offsetX: Math.round(clampedX - cx),
+        offsetY: Math.round(clampedY - cy),
+      });
+    }
+    return list;
+  }
+
+  function computeMinorSettlementYields(cities, factionId) {
+    let gold = 0;
+    let food = 0;
+    let ownedCount = 0;
+    if (!Array.isArray(cities) || !factionId) return { gold, food, ownedCount };
+    for (const c of cities) {
+      if (!c || !Array.isArray(c.minorSettlements)) continue;
+      for (const m of c.minorSettlements) {
+        if (m && m.owner === factionId) {
+          const mult = Math.max(1, Number(m.tier) || 1);
+          gold += (Number(m.goldBonus) || 0) * mult;
+          food += (Number(m.foodBonus) || 0) * mult;
+          ownedCount++;
+        }
+      }
+    }
+    return { gold: Math.round(gold), food: Math.round(food), ownedCount };
+  }
+
+  function computeCampaignCorruptionRate(campaign) {
+    if (!campaign || !Array.isArray(campaign.cities)) {
+      return { basePct: 0, reductionPct: 0, effectivePct: 0 };
+    }
+    const pf = campaign.playerFaction;
+    const myCities = campaign.cities.filter((c) => c.owner === pf);
+    const basePct = Math.min(60, Math.max(0, (myCities.length - 2) * 5));
+
+    const admins = campaign.courtPositions?.administrators || {};
+    const pmRed = campaign.courtPositions?.primeMinister ? 12 : 0;
+    let adminRed = 0;
+    let civicBuildingRed = 0;
+    let v53BureauRed = 0;
+    const v61Tiers = (typeof window !== 'undefined' && window.TW3KDiploCivicV61?.getCityTiers)
+      ? (window.TW3KDiploCivicV61.getCityTiers() || {})
+      : null;
+
+    for (const c of myCities) {
+      if (admins[c.id]) {
+        const isGreedy = typeof campaign.getGeneralTraits === 'function'
+          && campaign.getGeneralTraits(admins[c.id]).includes('greedy');
+        adminRed += isGreedy ? 3 : 5;
+      }
+      // Công Đường / Hành Chính reductions
+      civicBuildingRed += Math.max(0, ((c.postLvl || 1) - 1) * 4);
+      const tCivic = v61Tiers?.[c.id]?.civic || 1;
+      civicBuildingRed += Math.max(0, (tCivic - 1) * 4);
+      const v53List = campaign.cityBuildingsV53?.[c.id];
+      if (Array.isArray(v53List)) {
+        v53BureauRed += v53List.filter((bid) => String(bid).includes('earth')).length * 3;
+      }
+    }
+
+    const refRed = (campaign.unlockedReforms || []).includes('thuong_dao') ? 8 : 0;
+    const resCounts = typeof campaign.getOwnedResources === 'function' ? campaign.getOwnedResources(pf) : {};
+    const copperRed = (resCounts.copper_mine || 0) * 4;
+    const metalAsgnRed = myCities.filter((c) => campaign.assignments?.[c.id]?.element === 'metal').length * 6;
+    const councilCorrRed = (campaign.councilCorrBuffTurns || 0) > 0 ? 6 : 0;
+    const thuongAmRed = (campaign.sectInfluence?.thuong_am || 0) >= 60 ? 6 : 0;
+    const masterCorrRed = typeof campaign.getMartialBoardBonuses === 'function'
+      ? (campaign.getMartialBoardBonuses().corrRed || 0)
+      : 0;
+    const impCorrDelta = typeof campaign.getImperialFavorStatus === 'function'
+      ? (campaign.getImperialFavorStatus().corrDelta || 0)
+      : 0;
+    const fTier = typeof campaign.getFactionMechanicTier === 'function'
+      ? campaign.getFactionMechanicTier(pf)
+      : null;
+    const mechCorr = fTier?.corrDelta || 0;
+
+    const reductionPct = pmRed + adminRed + civicBuildingRed + v53BureauRed + refRed + copperRed + metalAsgnRed + councilCorrRed + thuongAmRed + masterCorrRed;
+    const effectivePct = Math.max(0, Math.min(60, Math.round(basePct - reductionPct + impCorrDelta + mechCorr)));
+    return { basePct, reductionPct, effectivePct };
+  }
+
+  function syncCampaignEconomyTurn(campaign, eco) {
+    if (!campaign) return { corruptionRate: 0, minorYields: { gold: 0, food: 0, ownedCount: 0 } };
+    const corrRate = (eco && Number.isFinite(eco.corruptionPct))
+      ? Math.max(0, Math.min(60, Math.round(eco.corruptionPct)))
+      : computeCampaignCorruptionRate(campaign).effectivePct;
+    campaign.corruptionRate = corrRate;
+    const minorYields = computeMinorSettlementYields(campaign.cities, campaign.playerFaction);
+    return { corruptionRate: corrRate, minorYields };
+  }
 
   function _createInitialCommanderies() {
     return {
@@ -315,7 +464,7 @@ const TW3KCommanderyEconomyV74 = (function createTw3kCommanderyEconomyV74() {
       <div class="tw3k-v74-backdrop">
         <div class="tw3k-v74-modal">
           <div class="tw3k-v74-head">
-            <h3>🌾 NỘI TRỊ QUẬN HUYỆN, DÂN SỐ, CHỐNG THAM NHŨNG & LƯƠNG THỰC v74.0</h3>
+            <h3>🌾 NỘI TRỊ QUẬN HUYỆN, DÂN SỐ, CHỐNG THAM NHŨNG & LƯƠNG THỰC</h3>
             <button type="button" class="tw3k-v74-btn" data-v74-close="1">✕ Đóng</button>
           </div>
           <div class="tw3k-v74-foodbar">
@@ -363,10 +512,16 @@ const TW3KCommanderyEconomyV74 = (function createTw3kCommanderyEconomyV74() {
   }
 
   return {
+    MICRO_ALLOWED,
+    MINOR_SETTLEMENT_CATALOG,
     reloadFromStorage() { try { _loadState(); return true; } catch (_) { return false; } },
     version: '74.0',
     mount,
     resetAll,
+    buildMinorSettlementsForCity,
+    computeMinorSettlementYields,
+    computeCampaignCorruptionRate,
+    syncCampaignEconomyTurn,
     getCommanderies: () => _commanderies,
     getCommanderiesByOwner,
     captureMinorSettlement,

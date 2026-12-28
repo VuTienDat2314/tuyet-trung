@@ -591,3 +591,43 @@ body[data-ui-screen="CHIEN_DICH"] #tw3kV61SettlementBar {
   color: #f6e7c6;
   text-shadow: 0 1px 2px #000;
 }
+
+/* --- 7. END-TURN ACTION REMINDERS (ONLY ON CHIEN_DICH) --- */
+#v107EndTurnReminders.v107-reminders-stack {
+  display: none;
+  position: fixed;
+  right: 10px;
+  bottom: 132px;
+  max-width: 215px;
+  z-index: 620;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  pointer-events: none;
+}
+
+body[data-ui-screen="CHIEN_DICH"] #v107EndTurnReminders.v107-reminders-stack {
+  display: flex;
+}
+
+.v107-rem-pill {
+  pointer-events: auto;
+  cursor: pointer;
+  background: rgba(20, 14, 10, 0.86);
+  border: 1px solid rgba(212, 172, 98, 0.58);
+  color: #f6e7c6;
+  border-radius: 999px;
+  padding: 3px 9px;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.v107-rem-pill:hover {
+  border-color: #fde08d;
+  background: rgba(112, 26, 20, 0.92);
+  color: #fff;
+}

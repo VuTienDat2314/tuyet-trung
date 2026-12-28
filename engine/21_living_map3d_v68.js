@@ -8,6 +8,7 @@
 
 const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   const VERSION = '68.0';
+  const MICRO_ALLOWED = false;
   const TREE_COUNT = 360;
 
   const SEASON_FOLIAGE_PALETTES = {
@@ -55,7 +56,65 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
   let _borderGroup = null;
   let _siegeGroup = null;
   let _treeCanopyMesh = null;
+  let _weatherPoints = null;
+  let _weatherSeeds = [];
   let _syncingV68 = false;
+
+  function _initWeatherParticles(THREE) {
+    if (_weatherPoints || !THREE) return null;
+    const count = 160;
+    const positions = new Float32Array(count * 3);
+    _weatherSeeds = [];
+    const rng = _seededRand(6801);
+    for (let i = 0; i < count; i++) {
+      const x = (rng() - 0.5) * 140;
+      const y = 3 + rng() * 26;
+      const z = (rng() - 0.5) * 86;
+      positions[i * 3] = x;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = z;
+      _weatherSeeds.push({ x, y, z, spd: 0.7 + rng() * 1.1, drift: rng() * Math.PI * 2 });
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({ color: 0xeef6ff, size: 0.75, transparent: true, opacity: 0.72, depthWrite: false });
+    _weatherPoints = new THREE.Points(geo, mat);
+    _weatherPoints.visible = false;
+    _weatherPoints.frustumCulled = false;
+    return _weatherPoints;
+  }
+
+  function stepWeatherParticles(timeSec = 0) {
+    if (!_weatherPoints) return false;
+    const key = _getSeasonKey();
+    if (key === 'winter') {
+      _weatherPoints.visible = true;
+      _weatherPoints.material.color.setHex(0xeef6ff);
+      _weatherPoints.material.size = 0.72;
+      _weatherPoints.material.opacity = 0.78;
+    } else if (key === 'autumn') {
+      _weatherPoints.visible = true;
+      _weatherPoints.material.color.setHex(0xe89b3c);
+      _weatherPoints.material.size = 0.9;
+      _weatherPoints.material.opacity = 0.74;
+    } else {
+      _weatherPoints.visible = false;
+      return false;
+    }
+    const attr = _weatherPoints.geometry && _weatherPoints.geometry.attributes && _weatherPoints.geometry.attributes.position;
+    if (!attr) return true;
+    const fallRate = key === 'winter' ? 2.6 : 1.7;
+    const swayAmp = key === 'winter' ? 1.2 : 2.1;
+    for (let i = 0; i < _weatherSeeds.length; i++) {
+      const sd = _weatherSeeds[i];
+      const y = 2 + (((sd.y - timeSec * fallRate * sd.spd) % 26) + 26) % 26;
+      const x = sd.x + Math.sin(timeSec * 0.9 + sd.drift) * swayAmp;
+      const z = sd.z + Math.cos(timeSec * 0.7 + sd.drift) * swayAmp * 0.6;
+      attr.setXYZ(i, x, y, z);
+    }
+    attr.needsUpdate = true;
+    return true;
+  }
 
   function _seededRand(seed) {
     let s = seed % 2147483647;
@@ -347,6 +406,12 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     }
     _rootGroup.add(_siegeGroup);
 
+    const wPts = _initWeatherParticles(THREE);
+    if (wPts) {
+      _rootGroup.add(wPts);
+      stepWeatherParticles(0);
+    }
+
     scene.add(_rootGroup);
     state.webglAttached = true;
     return true;
@@ -364,6 +429,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
       });
       if (_treeCanopyMesh.instanceColor) _treeCanopyMesh.instanceColor.needsUpdate = true;
     }
+    stepWeatherParticles(0);
     return SEASON_FOLIAGE_PALETTES[key];
   }
 
@@ -392,7 +458,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
       ['siegeVfx', 'Khói Lửa Vây Thành']
     ];
     bar.innerHTML = `
-      <div class="v68-bar-title">Lớp Bản Đồ 3D (v68)</div>
+      <div class="v68-bar-title">Lớp Bản Đồ 3D</div>
       ${items.map(([k, lbl]) => `
         <button type="button" class="v68-layer-btn ${state.layers[k] ? 'on' : ''}" data-v68-layer="${k}">
           <span>${lbl}</span><span>${state.layers[k] ? 'BẬT' : 'TẮT'}</span>
@@ -661,6 +727,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
 
   return {
     VERSION,
+    MICRO_ALLOWED,
     TREE_COUNT,
     SEASON_FOLIAGE_PALETTES,
     FACTION_BORDER_COLORS,
@@ -669,6 +736,7 @@ const TW3KLivingMap3DV68 = (function createLivingMap3DV68() {
     mount,
     refreshAll,
     syncSeasonFoliage,
+    stepWeatherParticles,
     setCitySiegeState,
     getArmyMapBadges,
     toggleLayer,

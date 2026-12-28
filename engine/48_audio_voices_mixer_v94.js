@@ -124,6 +124,35 @@ const TW3KAudioMixerV94 = (() => {
 
   let _registered = false;
   let _mounted = false;
+  const _lastCueAt = {};
+
+  const EVENT_CUE_MAP = {
+    season_change: { sfx: 'scroll_open', fallback: 'playClick' },
+    city_capture:  { sfx: 'jade_seal',   fallback: 'playHorn' },
+    rebellion:     { sfx: 'war_drum',    fallback: 'playHorn' },
+    oathsworn:     { sfx: 'jade_seal',   fallback: 'playDrum' },
+    peace_offer:   { sfx: 'scroll_open', fallback: 'playClick' }
+  };
+
+  function playEventCue(cueType) {
+    const spec = EVENT_CUE_MAP[cueType];
+    if (!spec) return { ok: false, reason: 'UNKNOWN_CUE' };
+    const gain = getEffectiveGain('sfx');
+    if (gain <= 0) return { ok: true, cue: cueType, muted: true };
+    const now = Date.now();
+    if (_lastCueAt[cueType] && now - _lastCueAt[cueType] < 600) {
+      return { ok: true, cue: cueType, throttled: true };
+    }
+    _lastCueAt[cueType] = now;
+    try {
+      if (typeof TW3KDynamicAudioV70 !== 'undefined' && typeof TW3KDynamicAudioV70.playSfx === 'function') {
+        TW3KDynamicAudioV70.playSfx(spec.sfx);
+      } else if (typeof SoundFX !== 'undefined' && SoundFX && typeof SoundFX[spec.fallback] === 'function') {
+        SoundFX[spec.fallback]();
+      }
+    } catch (_) {}
+    return { ok: true, cue: cueType, muted: false, gain };
+  }
 
   function clamp01(val) {
     const n = Number(val);
@@ -418,6 +447,7 @@ const TW3KAudioMixerV94 = (() => {
     beginDucking,
     endDucking,
     playHeroVoiceManaged,
+    playEventCue,
     getMixerState,
     renderMixerPanelHTML,
     getTelemetry,

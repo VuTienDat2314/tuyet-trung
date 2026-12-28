@@ -41,6 +41,121 @@
   let _advisorOpen = false;
   let _armySelected = false;
   let _settingsOpen = false;
+  let _lastReminderKey = '';
+
+  function collectEndTurnReminders() {
+    const items = [];
+    if (typeof Campaign === 'undefined' || !Campaign) return items;
+    const pf = Campaign.playerFaction || 'BL';
+    const armies = Array.isArray(Campaign.armies) ? Campaign.armies : [];
+    const cities = Array.isArray(Campaign.cities) ? Campaign.cities : [];
+
+    // 1. Armies with remaining movement
+    const idleArmies = armies.filter((a) => {
+      if (!a || a.faction !== pf) return false;
+      const ml = (typeof a.movesLeft === 'number') ? a.movesLeft : (a.moved ? 0 : 1);
+      return ml > 0;
+    });
+    if (idleArmies.length > 0) {
+      items.push({
+        type: 'army',
+        id: idleArmies[0].id,
+        cityId: idleArmies[0].cityId,
+        count: idleArmies.length,
+        label: `⚔ Quân còn lượt đi (${idleArmies.length})`
+      });
+    }
+
+    // 2. Player cities that can afford a building upgrade
+    const gold = Number.isFinite(Campaign.gold) ? Campaign.gold : 0;
+    const v61Tiers = (typeof TW3KDiploCivicV61 !== 'undefined' && typeof TW3KDiploCivicV61.getCityTiers === 'function')
+      ? (TW3KDiploCivicV61.getCityTiers() || {})
+      : {};
+    const upgradableCities = cities.filter((c) => {
+      if (!c || c.owner !== pf) return false;
+      const tiers = v61Tiers[c.id];
+      const minTier = tiers ? Math.min(tiers.agriculture || 1, tiers.military || 1, tiers.commerce || 1, tiers.civic || 1, tiers.industry || 1, tiers.fortress || 1) : 1;
+      return minTier < 6 && gold >= (200 + minTier * 120);
+    });
+    if (upgradableCities.length > 0) {
+      items.push({
+        type: 'city',
+        id: upgradableCities[0].id,
+        count: upgradableCities.length,
+        label: `🏯 Thành đủ Bạc nâng cấp (${upgradableCities.length})`
+      });
+    }
+
+    // 3. Discontented generals (satisfaction < 35)
+    let lowSatGens = [];
+    if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getGenerals === 'function') {
+      lowSatGens = Object.values(TW3KCourtOathswornV75.getGenerals() || {}).filter((g) => {
+        if (!g || g.status !== 'active' || g.isLeader) return false;
+        const gFac = (typeof GENERALS !== 'undefined' && GENERALS[g.id]?.faction) || null;
+        return (!gFac || gFac === pf) && (g.satisfaction ?? 78) < 35;
+      });
+    }
+    if (lowSatGens.length > 0) {
+      items.push({
+        type: 'general',
+        id: lowSatGens[0].id,
+        count: lowSatGens.length,
+        label: `⚠ Tướng sắp bất mãn (${lowSatGens.length})`
+      });
+    }
+
+    // 4. Unspent Plum-Blossom reform points
+    const refPts = Number.isFinite(Campaign.reformPointsV53) ? Campaign.reformPointsV53 : 0;
+    if (refPts > 0) {
+      items.push({
+        type: 'reforms',
+        id: 'reforms',
+        count: refPts,
+        label: `🌸 Điểm Cải Cách chưa dùng (${refPts})`
+      });
+    }
+    return items;
+  }
+
+  function renderEndTurnReminders() {
+    if (!hasDom()) return [];
+    const items = collectEndTurnReminders();
+    let box = document.getElementById('v107EndTurnReminders');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'v107EndTurnReminders';
+      box.className = 'v107-reminders-stack';
+      document.body.appendChild(box);
+      box.addEventListener('click', (e) => {
+        const btn = e.target.closest && e.target.closest('[data-rem-idx]');
+        if (!btn) return;
+        const cur = collectEndTurnReminders();
+        const item = cur[Number(btn.getAttribute('data-rem-idx'))];
+        if (!item) return;
+        if (item.type === 'army') {
+          if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.selectArmyById === 'function') TW3KMap3DV59.selectArmyById(item.id);
+        } else if (item.type === 'city') {
+          if (typeof TW3KMap3DV59 !== 'undefined' && typeof TW3KMap3DV59.selectCityById === 'function') TW3KMap3DV59.selectCityById(item.id);
+          else if (typeof TW3KDiploCivicV61 !== 'undefined' && typeof TW3KDiploCivicV61.selectCity === 'function') TW3KDiploCivicV61.selectCity(item.id, true);
+        } else if (item.type === 'general') {
+          if (typeof Campaign !== 'undefined' && typeof Campaign.openGrandChamberV55 === 'function') Campaign.openGrandChamberV55('character', { genId: item.id });
+        } else if (item.type === 'reforms') {
+          if (typeof Campaign !== 'undefined' && typeof Campaign.openGrandChamberV55 === 'function') Campaign.openGrandChamberV55('reforms');
+        }
+      });
+    }
+    const key = items.map((x) => `${x.type}:${x.id}:${x.count}`).join('|');
+    if (key === _lastReminderKey) return items;
+    _lastReminderKey = key;
+    if (items.length === 0) {
+      box.style.display = 'none';
+      box.innerHTML = '';
+    } else {
+      box.style.display = '';
+      box.innerHTML = items.map((it, idx) => `<button type="button" class="v107-rem-pill" data-rem-idx="${idx}">${it.label}</button>`).join('');
+    }
+    return items;
+  }
 
   function hasDom() {
     return typeof document !== 'undefined' && document.body && typeof document.getElementById === 'function';
@@ -311,6 +426,7 @@
     document.body.dataset.armySelected = _armySelected ? '1' : '0';
     mountTopRightUtilities();
     syncAdvisorToActiveFaction();
+    renderEndTurnReminders();
     const hud = document.getElementById('tw3kHudV58Host');
     const sanitized = sanitizeDomTree(hud || document.body);
     return { ok: true, sanitized };
@@ -318,6 +434,15 @@
 
   function boot() {
     applyCleanHud();
+    if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function' && !Campaign.__v107RemHooked) {
+      Campaign.__v107RemHooked = true;
+      const origR = Campaign.renderAll.bind(Campaign);
+      Campaign.renderAll = function patchedRenderAllV107(...args) {
+        const res = origR(...args);
+        try { renderEndTurnReminders(); } catch (_) {}
+        return res;
+      };
+    }
     if (hasDom()) {
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && _settingsOpen) closeSettings();
@@ -342,6 +467,8 @@
     sanitizeDomTree,
     setAdvisorOpen,
     setArmySelected,
+    collectEndTurnReminders,
+    renderEndTurnReminders,
     openSettings,
     closeSettings,
     applyCleanHud,

@@ -8,6 +8,7 @@
 const TW3KAINarrativeAdvisorV71 = (function createTw3kAINarrativeAdvisorV71() {
   'use strict';
 
+  const MICRO_ALLOWED = false;
   const STORAGE_KEY = 'tw3k_narrative_advisor_v71';
 
   const FACTION_AI_PROFILES = {
@@ -527,13 +528,116 @@ const TW3KAINarrativeAdvisorV71 = (function createTw3kAINarrativeAdvisorV71() {
     });
   }
 
+  function computeStrategicOrders(campaign, factionId) {
+    const out = {
+      factionId,
+      retreatCityId: null,
+      pincerTargetId: null,
+      hegemonFactionId: null,
+      shouldCoalition: false,
+      shouldSueForPeace: false,
+      peaceOffer: null,
+    };
+    if (!campaign || !Array.isArray(campaign.cities) || !factionId) return out;
+    const cities = campaign.cities;
+    const armies = Array.isArray(campaign.armies) ? campaign.armies : [];
+    const pf = campaign.playerFaction || 'BL';
+    const ownedCities = cities.filter((c) => c.owner === factionId);
+    if (!ownedCities.length) return out;
+    const fArmies = armies.filter((a) => a.faction === factionId);
+
+    // 1. Hegemon containment coalition
+    const counts = {};
+    for (const c of cities) {
+      if (c.owner && c.owner !== 'REBEL') counts[c.owner] = (counts[c.owner] || 0) + 1;
+    }
+    const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+    if (sorted.length >= 2) {
+      const [topFac, topCnt] = sorted[0];
+      const secondCnt = sorted[1][1];
+      if (topCnt >= 6 && topCnt - secondCnt >= 3) {
+        out.hegemonFactionId = topFac;
+        out.shouldCoalition = factionId !== topFac;
+      }
+    }
+
+    // 2. Retreat to defend threatened capital or last <= 2 cities
+    const fInfo = (typeof FACTIONS !== 'undefined' && FACTIONS[factionId]) ? FACTIONS[factionId] : null;
+    const criticalCities = ownedCities.length <= 2
+      ? ownedCities
+      : ownedCities.filter((c) => c.id === fInfo?.capitalId || c.isCapital === factionId);
+    for (const cc of criticalCities) {
+      const besieged = Boolean(campaign.sieges && campaign.sieges[cc.id]);
+      const adjHostile = (cc.links || []).some((lid) => {
+        const lCity = cities.find((x) => x.id === lid);
+        if (!lCity) return false;
+        return armies.some((a) => a.cityId === lid && a.faction !== factionId && a.faction !== 'REBEL' && (a.faction !== pf ? true : campaign.diplo?.[factionId] === 'war'));
+      });
+      if (besieged || adjHostile) {
+        out.retreatCityId = cc.id;
+        break;
+      }
+    }
+
+    // 3. Coordinated pincer on weakest reachable enemy city when >= 2 armies
+    if (fArmies.length >= 2) {
+      const candidateIds = new Set();
+      for (const a of fArmies) {
+        const origin = cities.find((c) => c.id === a.cityId);
+        if (!origin || !Array.isArray(origin.links)) continue;
+        for (const lid of origin.links) {
+          const target = cities.find((c) => c.id === lid);
+          if (!target || target.owner === factionId) continue;
+          if (target.owner === pf && campaign.diplo?.[factionId] === 'ally') continue;
+          candidateIds.add(lid);
+        }
+      }
+      let bestId = null;
+      let bestScore = Infinity;
+      for (const cid of candidateIds) {
+        const c = cities.find((x) => x.id === cid);
+        const defA = armies.find((a) => a.cityId === cid && a.faction === c.owner);
+        const defHp = defA ? (defA.squads || []).reduce((s, sq) => s + (sq.currentHp || 0), 0) : 0;
+        const score = defHp + (c.wallLvl || 1) * 400 + (c.owner === out.hegemonFactionId ? -600 : 0);
+        if (score < bestScore) {
+          bestScore = score;
+          bestId = cid;
+        }
+      }
+      out.pincerTargetId = bestId;
+    }
+
+    // 4. Proactive peace offer when weakened and at war with player
+    if (campaign.diplo?.[factionId] === 'war') {
+      const initCnt = campaign.initialCityCounts?.[factionId] || 3;
+      const lostHalf = ownedCities.length <= Math.max(1, Math.floor(initCnt * 0.5));
+      const allBattered = fArmies.length === 0 || fArmies.every((a) => {
+        const sqs = a.squads || [];
+        if (!sqs.length) return true;
+        const avgRatio = sqs.reduce((s, sq) => {
+          const maxH = (typeof UNIT_TYPES !== 'undefined' && UNIT_TYPES[sq.type]?.maxHp) ? UNIT_TYPES[sq.type].maxHp * (sq.countScale || 1) : 1200;
+          return s + (sq.currentHp || 0) / Math.max(1, maxH);
+        }, 0) / sqs.length;
+        return avgRatio < 0.40;
+      });
+      if (lostHalf || allBattered) {
+        out.shouldSueForPeace = true;
+        out.peaceOffer = { gold: 240, food: 180 };
+      }
+    }
+
+    return out;
+  }
+
   return {
+    MICRO_ALLOWED,
     version: '71.0',
     FACTION_AI_PROFILES,
     NARRATIVE_EVENTS,
     TUTORIAL_STEPS,
     mount,
     evaluateFactionIntent,
+    computeStrategicOrders,
     getNextUnresolvedEvent,
     triggerEvent,
     resolveEventChoice,

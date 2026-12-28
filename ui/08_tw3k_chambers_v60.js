@@ -195,17 +195,48 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
         </div>`;
     }).join('');
 
-    // 3x5 Wu Xing Skill Grid (15 Nodes)
-    const skillNodes = [];
-    for (let i = 0; i < 15; i++) {
-      const wx = WX_META[i % 5];
-      const unlocked = i < 4;
-      skillNodes.push(`
-        <div class="tw3k-v60-skill-node ${unlocked ? 'unlocked' : ''}" data-skill-idx="${i}" title="Kỹ năng ${wx.name} #${i + 1}">
-          <span style="color:${wx.color};font-size:14px">${wx.glyph}</span>
-          <span>Bậc ${Math.floor(i / 5) + 1}</span>
-        </div>`);
-    }
+    // 3x5 Wu Xing Skill Grid (15 Nodes wired to Campaign skill progression)
+    const genProg = (typeof Campaign !== 'undefined' && typeof Campaign.ensureGeneralProgV51 === 'function')
+      ? Campaign.ensureGeneralProgV51(g.id)
+      : { skillPoints: 0, unlockedSkills: [] };
+    const realGrid = (typeof Campaign !== 'undefined' && typeof Campaign.getSkillGridForGeneral === 'function')
+      ? Campaign.getSkillGridForGeneral(g.id)
+      : [];
+    const skillNodes = realGrid.length > 0
+      ? realGrid.slice(0, 15).map((n, i) => {
+          const wx = WX_META[i % 5];
+          const unlocked = (genProg.unlockedSkills || []).includes(n.id);
+          const avail = !unlocked && typeof Campaign.canUnlockSkillNode === 'function' && Campaign.canUnlockSkillNode(g.id, n.id);
+          const cls = unlocked ? 'unlocked' : (avail ? 'available' : '');
+          return `
+            <button type="button" class="tw3k-v60-skill-node ${cls}" data-v60-skill="${g.id}|${n.id}" title="${n.name}: ${n.desc || ''}" style="cursor:${avail ? 'pointer' : 'default'};${avail ? 'border-color:#d9b061;' : ''}">
+              <span style="color:${wx.color};font-size:13px">${unlocked ? '✦' : wx.glyph}</span>
+              <span style="font-size:9.5px;line-height:1.15">${n.name}</span>
+            </button>`;
+        })
+      : Array.from({ length: 15 }, (_, i) => {
+          const wx = WX_META[i % 5];
+          return `
+            <div class="tw3k-v60-skill-node" data-skill-idx="${i}" title="Kỹ năng ${wx.name} #${i + 1}">
+              <span style="color:${wx.color};font-size:14px">${wx.glyph}</span>
+              <span>Bậc ${Math.floor(i / 5) + 1}</span>
+            </div>`;
+        });
+
+    const satVal = (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getSatisfaction === 'function')
+      ? TW3KCourtOathswornV75.getSatisfaction(g.id)
+      : (typeof Campaign !== 'undefined' && Campaign.generalStats?.[g.id]?.satisfaction != null ? Campaign.generalStats[g.id].satisfaction : 78);
+    const satColor = satVal >= 65 ? '#22c55e' : (satVal >= 35 ? '#eab308' : '#ef4444');
+    const courtEntry = (typeof TW3KCourtOathswornV75 !== 'undefined' && TW3KCourtOathswornV75.getGenerals)
+      ? TW3KCourtOathswornV75.getGenerals()[g.id]
+      : null;
+    const officeLabel = (courtEntry?.officeId && TW3KCourtOathswornV75.COURT_OFFICES?.[courtEntry.officeId]?.name) || 'Chưa phong chức';
+    const oathPartners = (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getOathswornPartners === 'function')
+      ? TW3KCourtOathswornV75.getOathswornPartners(g.id)
+      : [];
+    const officesOpts = (typeof TW3KCourtOathswornV75 !== 'undefined' && TW3KCourtOathswornV75.COURT_OFFICES)
+      ? Object.values(TW3KCourtOathswornV75.COURT_OFFICES).map((o) => `<option value="${o.id}" ${courtEntry?.officeId === o.id ? 'selected' : ''}>${o.name}</option>`).join('')
+      : '';
 
     return `
       <div class="tw3k-v60-overlay" id="tw3kV60CharOverlay">
@@ -219,6 +250,22 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
             <div class="tw3k-v60-roster-strip">${rosterHtml}</div>
             <div style="font-size:13px;color:#f6e6c2;font-weight:800;margin-top:4px">NGŨ HÀNH THUỘC TÍNH</div>
             <div class="tw3k-v60-wx-bars">${wxBarsHtml}</div>
+            <div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(0,0,0,0.28);border:1px solid rgba(214,182,114,0.35)">
+              <div style="display:flex;justify-content:space-between;font-size:11px;color:#f6e6c2;font-weight:700">
+                <span>Hài Lòng Triều Đình</span>
+                <span style="color:${satColor}">${satVal}/100</span>
+              </div>
+              <div style="height:6px;background:rgba(255,255,255,0.12);border-radius:4px;overflow:hidden;margin:3px 0 5px">
+                <div style="height:100%;width:${Math.max(0, Math.min(100, satVal))}%;background:${satColor}"></div>
+              </div>
+              <div style="font-size:10.5px;color:#dfd2ba;margin-bottom:4px"><strong>Chức vị:</strong> ${officeLabel}</div>
+              <div style="font-size:10.5px;color:#fde68a;margin-bottom:6px"><strong>Kết Nghĩa Kim Lan:</strong> ${oathPartners.length ? oathPartners.map((p) => p.name).join(', ') : 'Chưa kết nghĩa'}</div>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center">
+                <button type="button" data-v60-reward="${g.id}" style="padding:3px 8px;border-radius:4px;border:1px solid #d9b061;background:#7c2d12;color:#fef3c7;font-size:10.5px;font-weight:700;cursor:pointer">🎁 Thưởng Bạc (-300)</button>
+                <select id="tw3kV60OfficePick" style="padding:2px 4px;border-radius:4px;border:1px solid #8c6632;background:#1c120d;color:#f5e6c8;font-size:10px">${officesOpts}</select>
+                <button type="button" data-v60-appoint="${g.id}" style="padding:3px 8px;border-radius:4px;border:1px solid #d9b061;background:#14532d;color:#ecfdf5;font-size:10.5px;font-weight:700;cursor:pointer">🏛 Phong Chức</button>
+              </div>
+            </div>
             <div style="font-size:12px;color:#cbb892;line-height:1.5;margin-top:6px">
               <strong>Danh hiệu:</strong> ${g.title || 'Danh Tướng Trung Nguyên'}<br/>
               <strong>Hệ Ngũ Hành:</strong> ${({ earth: 'Thổ', fire: 'Hỏa', metal: 'Kim', wood: 'Mộc', water: 'Thủy' }[g.wxClass] || 'Thổ')}
@@ -232,7 +279,7 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
 
           <div class="tw3k-v60-char-right">
             <div style="font-size:16px;font-weight:800;color:#4a1d14">LƯỚI KỸ NĂNG NGŨ HÀNH (3×5)</div>
-            <div style="font-size:12px;color:#5c4a38">15 nút thiên phú phân nhánh theo 5 hành — mở khóa để tăng uy lực quân đoàn & nội chính.</div>
+            <div style="font-size:12px;color:#5c4a38">Điểm kỹ năng còn lại: <strong style="color:#9b1c1c">${genProg.skillPoints ?? 0}</strong> — bấm nút sáng để mở khóa thiên phú.</div>
             <div class="tw3k-v60-skill-grid" id="tw3kV60SkillGrid">${skillNodes.join('')}</div>
           </div>
         </div>
@@ -351,9 +398,45 @@ const TW3KChambersV60 = (function createTw3kChambersV60() {
         Campaign.closeGrandChamberV55();
         return;
       }
+      const skillBtn = e.target.closest && e.target.closest('[data-v60-skill]');
+      if (skillBtn) {
+        const [gid, sid] = (skillBtn.getAttribute('data-v60-skill') || '').split('|');
+        if (gid && sid && typeof Campaign !== 'undefined' && typeof Campaign.unlockSkillNode === 'function') {
+          if (Campaign.unlockSkillNode(gid, sid)) {
+            if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
+            if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') TW3KHudV58.sync();
+          }
+          Campaign.openGrandChamberV55('character', { genId: gid });
+        }
+        return;
+      }
       const genBtn = e.target.closest && e.target.closest('[data-v60-gen]');
       if (genBtn) {
         Campaign.openGrandChamberV55('character', { genId: genBtn.getAttribute('data-v60-gen') });
+        return;
+      }
+      const rewardBtn = e.target.closest && e.target.closest('[data-v60-reward]');
+      if (rewardBtn) {
+        const gid = rewardBtn.getAttribute('data-v60-reward');
+        if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.grantReward === 'function') {
+          TW3KCourtOathswornV75.grantReward(gid);
+          if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll();
+          if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') TW3KHudV58.sync();
+        }
+        Campaign.openGrandChamberV55('character', { genId: gid });
+        return;
+      }
+      const appointBtn = e.target.closest && e.target.closest('[data-v60-appoint]');
+      if (appointBtn) {
+        const gid = appointBtn.getAttribute('data-v60-appoint');
+        const selEl = document.getElementById('tw3kV60OfficePick');
+        const officeId = (selEl && selEl.value) ? selEl.value : 'thua_tuong';
+        if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.appointMinister === 'function') {
+          TW3KCourtOathswornV75.appointMinister(officeId, gid);
+          if (typeof Campaign !== 'undefined' && typeof Campaign.renderAll === 'function') Campaign.renderAll();
+          if (typeof TW3KHudV58 !== 'undefined' && typeof TW3KHudV58.sync === 'function') TW3KHudV58.sync();
+        }
+        Campaign.openGrandChamberV55('character', { genId: gid });
         return;
       }
       const refBtn = e.target.closest && e.target.closest('[data-reform-id]');

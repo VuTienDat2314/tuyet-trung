@@ -954,6 +954,74 @@
           });
         });
 
+        // =========================================================================
+        // 12. RELEASE POLISH v108–v112: DIFFICULTY, REMINDERS, VORONOI, MINORS & SPY
+        // =========================================================================
+        suite('S12', 'Kiểm Định Mở Rộng v108–v112: Độ Khó, Nhắc Việc, Voronoi, Huyện Phụ, Nổi Loạn & Gián Điệp', () => {
+          check('12.1 4 Mức Độ Khó thật & lưu/tải difficulty trong Save v85', () => {
+            const profs = TW3KUiStateMenusV106.DIFFICULTY_PROFILES;
+            const keys = Object.keys(profs || {});
+            TW3KUiStateMenusV106.setDifficulty('very_hard');
+            Campaign.difficulty = 'very_hard';
+            const cfg = Campaign.getDifficultyConfig();
+            const sv = TW3KUnifiedSaveFinaleV85.saveUnifiedSlot('qa_diff_check');
+            Campaign.difficulty = 'normal';
+            const ld = TW3KUnifiedSaveFinaleV85.loadUnifiedSlot('qa_diff_check');
+            TW3KDesktopFinaleV72.deleteSlot('qa_diff_check');
+            const ok = keys.length === 4 && cfg.aiIncomeMult === 1.30 && cfg.aiBattleMorale === 12
+              && sv.ok && ld.ok && Campaign.difficulty === 'very_hard';
+            Campaign.difficulty = 'normal';
+            TW3KUiStateMenusV106.setDifficulty('normal');
+            return ok;
+          });
+
+          check('12.2 Chỉ dẫn nhắc việc cuối lượt quét 4 nhóm công việc', () => {
+            Campaign.startNewCampaign('BL', false, 'culocdo');
+            Campaign.reformPointsV53 = 2;
+            const items = TW3KCleanHudVnV107.collectEndTurnReminders();
+            return Array.isArray(items) && items.length >= 2 && items.some(x => x.type === 'reforms');
+          });
+
+          check('12.3 Biên giới Voronoi & hạt thời tiết theo mùa (v68)', () => {
+            return typeof TW3KLivingMap3DV68.buildVoronoiBorderCanvas === 'function'
+              && typeof TW3KLivingMap3DV68.stepWeatherParticles === 'function'
+              && TW3KLivingMap3DV68.MICRO_ALLOWED === false;
+          });
+
+          check('12.4 Huyện Phụ tài nguyên động & chiếm độc lập', () => {
+            Campaign.startNewCampaign('BL', false, 'culocdo');
+            const bmCity = Campaign.cities.find(c => c.owner === 'BM');
+            const minor = bmCity && bmCity.minorSettlements && bmCity.minorSettlements[0];
+            const army = Campaign.armies.find(a => a.faction === 'BL');
+            if (!bmCity || !minor || !army) return false;
+            const prevCity = army.cityId;
+            army.cityId = bmCity.id;
+            army.movesLeft = 1;
+            const res = Campaign.captureMinorSettlementById(bmCity.id, minor.id, army.id);
+            army.cityId = prevCity;
+            return res && res.ok && minor.owner === 'BL';
+          });
+
+          check('12.5 Công thức Tham nhũng thực & Nổi loạn sinh Quân Khởi Nghĩa', () => {
+            Campaign.startNewCampaign('BL', false, 'culocdo');
+            const base4 = TW3KCommanderyEconomyV74.computeCampaignCorruptionRate(Campaign).basePct;
+            const c = Campaign.cities.find(x => x.owner === 'BL');
+            c.publicOrder = 2;
+            Campaign.endTurn();
+            const hasRebel = Campaign.armies.some(a => a.faction === 'REBEL');
+            return base4 >= 10 && (hasRebel || c.publicOrder > 2);
+          });
+
+          check('12.6 Gián điệp thật (phá cổng -40% HP) & âm thanh sự kiện (v94)', () => {
+            Campaign.spyGateSabotage = { holokhau: true, BM: true };
+            const sNorm = TW3KBattle3DOverhaulV69.initSiegeBattle({ spyGateSabotage: false, targetCityId: 'clean_city', enemyFaction: 'NONE' });
+            const sSab = TW3KBattle3DOverhaulV69.initSiegeBattle({ targetCityId: 'holokhau', enemyFaction: 'BM' });
+            Campaign.spyGateSabotage = {};
+            const cue = TW3KAudioMixerV94.playEventCue('city_capture');
+            return sNorm.gateHP === 600 && sSab.gateHP === 360 && cue && cue.ok;
+          });
+        });
+
         const elapsed = Math.round(performance.now() - t0);
         const passed = tests.filter(t => t.ok).length;
         this.lastQaResults = tests;

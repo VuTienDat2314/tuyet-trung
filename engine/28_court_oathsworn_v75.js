@@ -10,6 +10,7 @@
 const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
   'use strict';
 
+  const MICRO_ALLOWED = false;
   const STORAGE_KEY = 'tw3k_court_oathsworn_v75';
 
   const COURT_OFFICES = {
@@ -117,10 +118,196 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
     return true;
   }
 
+  function ensureGeneralEntry(heroId) {
+    if (!heroId || heroId === 'none') return null;
+    if (_generals[heroId]) return _generals[heroId];
+    const src = (typeof GENERALS !== 'undefined' && GENERALS[heroId]) ? GENERALS[heroId] : null;
+    if (!src) return null;
+    _generals[heroId] = {
+      id: heroId,
+      name: src.name || heroId,
+      role: src.title || 'Danh Tướng',
+      isLeader: false,
+      ambition: 'medium',
+      satisfaction: 76,
+      officeId: null,
+      status: 'active',
+      portrait: './assets/portraits/xu_fengnian_bust.webp',
+    };
+    return _generals[heroId];
+  }
+
+  function getSatisfaction(heroId) {
+    const g = _generals[heroId] || ensureGeneralEntry(heroId);
+    return g ? _clampSat(g.satisfaction) : 78;
+  }
+
+  function getOathswornPairs() {
+    return _oathswornPairs.map((p) => ({ ...p }));
+  }
+
+  function getOathswornPartners(heroId) {
+    if (!heroId) return [];
+    const list = [];
+    for (const p of _oathswornPairs) {
+      let pid = null;
+      if (p.a === heroId) pid = p.b;
+      else if (p.b === heroId) pid = p.a;
+      if (pid) {
+        const g = _generals[pid] || (typeof GENERALS !== 'undefined' ? GENERALS[pid] : null);
+        list.push({ id: pid, name: g?.name || pid });
+      }
+    }
+    return list;
+  }
+
+  function getActiveOffices() {
+    const out = {};
+    for (const g of Object.values(_generals)) {
+      if (g.status === 'active' && g.officeId && COURT_OFFICES[g.officeId]) {
+        out[g.officeId] = g.id;
+      }
+    }
+    return out;
+  }
+
+  function syncCampaignTurn(campaign) {
+    const bonuses = getCourtBonuses();
+    const defections = [];
+    if (!campaign || !Array.isArray(campaign.cities)) {
+      return { bonuses, defections };
+    }
+    const pf = campaign.playerFaction || 'BL';
+    const leaderId = (typeof campaign.getFactionInfo === 'function' ? campaign.getFactionInfo(pf)?.leaderId : null) || null;
+    const rivalFacs = [...new Set(campaign.cities.map((c) => c.owner).filter((o) => o && o !== pf && o !== 'REBEL'))];
+    const commandingIds = new Set();
+    for (const a of (campaign.armies || [])) {
+      if (a.faction !== pf) continue;
+      for (const sq of (a.squads || [])) {
+        if (sq.general && sq.general !== 'none') commandingIds.add(sq.general);
+      }
+    }
+    const legacyAdmins = new Set(Object.values(campaign.courtPositions?.administrators || {}));
+    const hasLegacyOffice = (id) =>
+      campaign.courtPositions?.primeMinister === id ||
+      campaign.courtPositions?.grandCommandant === id ||
+      legacyAdmins.has(id);
+
+    if (!campaign.generalStats) campaign.generalStats = {};
+    if (!Array.isArray(campaign.defectedGenerals)) campaign.defectedGenerals = [];
+
+    for (const g of Object.values(_generals)) {
+      if (g.status !== 'active' || g.isLeader || g.id === leaderId) continue;
+      const belongsToPlayer = commandingIds.has(g.id)
+        || Boolean(g.officeId)
+        || hasLegacyOffice(g.id)
+        || (Array.isArray(campaign.recruitedGuests) && campaign.recruitedGuests.includes(g.id))
+        || (typeof GENERALS !== 'undefined' && GENERALS[g.id]?.faction === pf);
+      if (!belongsToPlayer) continue;
+
+      const isCommanding = commandingIds.has(g.id);
+      const hasOffice = Boolean(g.officeId) || hasLegacyOffice(g.id);
+      if (!isCommanding && !hasOffice) {
+        g.satisfaction = _clampSat(g.satisfaction - (g.ambition === 'high' ? 6 : 4));
+      }
+      const gs = campaign.generalStats[g.id] || (campaign.generalStats[g.id] = { level: 1, xp: 0, satisfaction: g.satisfaction, item: null, recentDefeats: 0 });
+      if ((gs.recentDefeats || 0) > 0) {
+        g.satisfaction = _clampSat(g.satisfaction - 6);
+        gs.recentDefeats = Math.max(0, gs.recentDefeats - 1);
+      }
+      gs.satisfaction = g.satisfaction;
+
+      if (g.satisfaction < 20) {
+        const prevOffice = g.officeId;
+        g.status = 'defected';
+        g.officeId = null;
+        if (campaign.courtPositions?.primeMinister === g.id) campaign.courtPositions.primeMinister = null;
+        if (campaign.courtPositions?.grandCommandant === g.id) campaign.courtPositions.grandCommandant = null;
+        if (campaign.courtPositions?.administrators) {
+          for (const cid of Object.keys(campaign.courtPositions.administrators)) {
+            if (campaign.courtPositions.administrators[cid] === g.id) delete campaign.courtPositions.administrators[cid];
+          }
+        }
+        for (const a of (campaign.armies || [])) {
+          if (a.faction === pf) {
+            for (const sq of (a.squads || [])) {
+              if (sq.general === g.id) sq.general = 'none';
+            }
+          }
+        }
+        if (Array.isArray(campaign.recruitedGuests)) {
+          campaign.recruitedGuests = campaign.recruitedGuests.filter((id) => id !== g.id);
+        }
+        const joinedFaction = rivalFacs[0] || 'LD';
+        const rivalArmy = (campaign.armies || []).find((a) => a.faction === joinedFaction);
+        if (rivalArmy && Array.isArray(rivalArmy.squads)) {
+          const emptySlot = rivalArmy.squads.find((sq) => !sq.general || sq.general === 'none');
+          if (emptySlot) emptySlot.general = g.id;
+        }
+        const ev = { heroId: g.id, name: g.name, joinedFaction, prevOffice, satisfaction: g.satisfaction, turn: campaign.turn || 1 };
+        _defectionLog.push(ev);
+        campaign.defectedGenerals.push(ev);
+        defections.push(ev);
+        if (typeof campaign.log === 'function') {
+          const rName = (typeof FACTIONS !== 'undefined' && FACTIONS[joinedFaction]?.shortName) || joinedFaction;
+          campaign.log(`⚠ PHẢN BỘI ĐẦU QUÂN! Tướng ${g.name} bất mãn (Hài Lòng ${g.satisfaction}/100) đã bỏ phe đầu quân sang ${rName}!`, 'bm');
+        }
+      }
+    }
+    _saveState();
+    return { bonuses, defections };
+  }
+
+  function exportSaveData() {
+    const satisfaction = {};
+    for (const [id, g] of Object.entries(_generals)) {
+      satisfaction[id] = g.satisfaction;
+    }
+    return {
+      courtOffices: getActiveOffices(),
+      satisfaction,
+      oathswornPairs: getOathswornPairs(),
+      sharedBattles: { ..._sharedBattles },
+      generals: JSON.parse(JSON.stringify(_generals)),
+      defectionLog: _defectionLog.slice(-30),
+    };
+  }
+
+  function importSaveData(data) {
+    if (!data || typeof data !== 'object') return false;
+    if (data.generals && typeof data.generals === 'object') {
+      _generals = JSON.parse(JSON.stringify(data.generals));
+    }
+    if (data.satisfaction && typeof data.satisfaction === 'object') {
+      for (const [id, val] of Object.entries(data.satisfaction)) {
+        const g = _generals[id] || ensureGeneralEntry(id);
+        if (g) g.satisfaction = _clampSat(val);
+      }
+    }
+    if (data.courtOffices && typeof data.courtOffices === 'object') {
+      for (const g of Object.values(_generals)) g.officeId = null;
+      for (const [officeId, heroId] of Object.entries(data.courtOffices)) {
+        const g = _generals[heroId] || ensureGeneralEntry(heroId);
+        if (g && COURT_OFFICES[officeId]) g.officeId = officeId;
+      }
+    }
+    if (Array.isArray(data.oathswornPairs)) {
+      _oathswornPairs = data.oathswornPairs.map((p) => ({ ...p }));
+    }
+    if (data.sharedBattles && typeof data.sharedBattles === 'object') {
+      _sharedBattles = { ...data.sharedBattles };
+    }
+    if (Array.isArray(data.defectionLog)) {
+      _defectionLog = data.defectionLog.slice(-30);
+    }
+    _saveState();
+    return true;
+  }
+
   /* ---------------- COURT POSITIONS ---------------- */
   function appointMinister(officeId, heroId) {
     const office = COURT_OFFICES[officeId];
-    const hero = _generals[heroId];
+    const hero = _generals[heroId] || ensureGeneralEntry(heroId);
     if (!office || !hero || hero.status !== 'active') return { ok: false, reason: 'invalid_target' };
 
     // Remove previous occupant if any (with -20 grudge)
@@ -180,7 +367,7 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
 
   /* ---------------- SATISFACTION & DEFECTION ---------------- */
   function grantReward(heroId) {
-    const hero = _generals[heroId];
+    const hero = _generals[heroId] || ensureGeneralEntry(heroId);
     if (!hero || hero.status !== 'active') return { ok: false, reason: 'invalid_hero' };
     const cost = 300;
     if (typeof Campaign !== 'undefined' && Campaign && Number.isFinite(Campaign.gold)) {
@@ -197,7 +384,7 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
   }
 
   function adjustSatisfaction(heroId, delta) {
-    const hero = _generals[heroId];
+    const hero = _generals[heroId] || ensureGeneralEntry(heroId);
     if (!hero) return null;
     hero.satisfaction = _clampSat(hero.satisfaction + Number(delta || 0));
     _saveState();
@@ -232,7 +419,9 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
   }
 
   function recordBattleTogether(heroA, heroB) {
-    if (!heroA || !heroB || heroA === heroB || !_generals[heroA] || !_generals[heroB]) {
+    const gA = _generals[heroA] || ensureGeneralEntry(heroA);
+    const gB = _generals[heroB] || ensureGeneralEntry(heroB);
+    if (!heroA || !heroB || heroA === heroB || !gA || !gB) {
       return { ok: false, reason: 'invalid_pair' };
     }
     const key = _pairKey(heroA, heroB);
@@ -275,9 +464,21 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
       return;
     }
 
+    const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
+    if (typeof Campaign !== 'undefined' && typeof Campaign.getAvailableCourtGenerals === 'function') {
+      Campaign.getAvailableCourtGenerals().forEach((gid) => ensureGeneralEntry(gid));
+    }
+    const facGenerals = Object.values(_generals).filter((g) => {
+      if (!g) return false;
+      const gFac = (typeof GENERALS !== 'undefined' && GENERALS[g.id]?.faction) || null;
+      return gFac === pf || Boolean(g.officeId) || (pf === 'BL' && !gFac);
+    });
+    const shownGenerals = facGenerals.length > 0 ? facGenerals : Object.values(_generals);
+
     const bonuses = getCourtBonuses();
     const officeCards = Object.values(COURT_OFFICES).map((o) => {
-      const occ = Object.values(_generals).find((g) => g.officeId === o.id && g.status === 'active');
+      const occ = shownGenerals.find((g) => g.officeId === o.id && g.status === 'active')
+        || Object.values(_generals).find((g) => g.officeId === o.id && g.status === 'active');
       return `
         <div class="tw3k-v75-office">
           <div class="tw3k-v75-otitle">🏛 ${o.name} <span>(${o.subtitle})</span></div>
@@ -289,7 +490,7 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
       `;
     }).join('');
 
-    const genRows = Object.values(_generals).map((g) => `
+    const genRows = shownGenerals.map((g) => `
       <div class="tw3k-v75-grow ${g.satisfaction < 25 ? 'warn' : ''}">
         <span><strong>${g.name}</strong> (${g.role}) · Hài lòng: <strong>${g.satisfaction}/100</strong> · Trạng thái: ${g.status === 'active' ? 'Đang phục vụ' : 'ĐÃ PHẢN BỘI'}</span>
         ${g.status === 'active' ? `<button type="button" class="tw3k-v75-btn" data-v75-reward="${g.id}">🎁 Ban Thưởng (-300)</button>` : ''}
@@ -300,7 +501,7 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
       <div class="tw3k-v75-backdrop">
         <div class="tw3k-v75-modal">
           <div class="tw3k-v75-head">
-            <h3>🏛 NỘI CÁC TRIỀU ĐÌNH, ĐỘ HÀI LÒNG & KẾT NGHĨA KIM LAN v75.0</h3>
+            <h3>🏛 NỘI CÁC TRIỀU ĐÌNH, ĐỘ HÀI LÒNG & KẾT NGHĨA KIM LAN</h3>
             <button type="button" class="tw3k-v75-btn" data-v75-close="1">✕ Đóng</button>
           </div>
           <div class="tw3k-v75-sum">
@@ -346,12 +547,21 @@ const TW3KCourtOathswornV75 = (function createTw3kCourtOathswornV75() {
   }
 
   return {
+    MICRO_ALLOWED,
     reloadFromStorage() { try { _loadState(); return true; } catch (_) { return false; } },
     version: '75.0',
     COURT_OFFICES,
     mount,
     resetAll,
     getGenerals: () => _generals,
+    ensureGeneralEntry,
+    getSatisfaction,
+    getOathswornPairs,
+    getOathswornPartners,
+    getActiveOffices,
+    syncCampaignTurn,
+    exportSaveData,
+    importSaveData,
     appointMinister,
     dismissMinister,
     getCourtBonuses,

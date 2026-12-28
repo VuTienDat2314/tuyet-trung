@@ -376,13 +376,20 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
 
   /* ---------------- 3D SIEGE WARFARE + v65 SPY SYNERGY ---------------- */
   function initSiegeBattle(options = {}) {
+    const cityId = options.targetCityId || options.cityId || null;
+    const ef = options.enemyFaction || null;
+    const campSab = (typeof Campaign !== 'undefined' && Campaign) ? Campaign.spyGateSabotage : null;
     const spySabotage = Boolean(
-      options.spyGateSabotage ||
-      (typeof Campaign !== 'undefined' && Campaign && Campaign.spyGateSabotage)
+      options.spyGateSabotage === true ||
+      campSab === true ||
+      (campSab && typeof campSab === 'object' && (
+        (cityId && campSab[cityId]) ||
+        (ef && campSab[ef])
+      ))
     );
     const maxWallHP = 1000;
     const maxGateHP = 600;
-    const startGateHP = spySabotage ? Math.round(maxGateHP * 0.70) : maxGateHP; // -30% HP if v65 spy sabotaged gate
+    const startGateHP = spySabotage ? Math.round(maxGateHP * 0.60) : maxGateHP; // -40% HP if spy opened gates
 
     _siegeState = {
       active: true,
@@ -392,6 +399,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
       gateHP: startGateHP,
       maxGateHP,
       spyGateSabotage: spySabotage,
+      gateSabotageSpeedMult: spySabotage ? 1.35 : 1.0,
       arrowTowers: 4,
       trebuchetCount: 3,
       batteringRams: 2,
@@ -401,7 +409,7 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
       attackerCasualtiesFromTowers: 0,
       log: [
         spySabotage
-          ? `🕵 Gián điệp nội ứng phá chốt cửa thành! Cổng thành chỉ còn ${startGateHP}/${maxGateHP} Sinh Lực (-30%).`
+          ? `🕵 Nội ứng mở cổng thành! Cổng thành bị phá hỏng sẵn (-40% Sinh Lực: ${startGateHP}/${maxGateHP}), bộ binh tràn vào sớm hơn!`
           : `🏰 Khởi phát Công Thành Chiến 3D: Tường ${maxWallHP} Sinh Lực · Cổng ${startGateHP} Sinh Lực · 4 Chòi Cung Tiễn.`,
       ],
     };
@@ -418,8 +426,8 @@ const TW3KBattle3DOverhaulV69 = (function createTw3kBattle3DOverhaulV69() {
     const trebuchetDmg = _siegeState.trebuchetCount * 42;
     _siegeState.wallHP = Math.max(0, _siegeState.wallHP - trebuchetDmg);
 
-    // Battering rams strike the Gatehouse
-    const ramDmg = _siegeState.batteringRams * 58;
+    // Battering rams strike the Gatehouse (faster if spy sabotaged gates)
+    const ramDmg = Math.round(_siegeState.batteringRams * 58 * (_siegeState.gateSabotageSpeedMult || 1.0));
     _siegeState.gateHP = Math.max(0, _siegeState.gateHP - ramDmg);
 
     // Remaining arrow towers fire volleys at besiegers

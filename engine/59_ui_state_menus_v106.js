@@ -30,10 +30,18 @@
     }
   };
 
+  const DIFFICULTY_PROFILES = {
+    normal:    { id: 'normal',    name: 'Thường',      aiIncomeMult: 1.0,  aiUpkeepMult: 1.0,  aiBattleMorale: 0,  diploPenalty: 0,   playerPoDelta: 0,  autoSaveEachTurn: false, desc: 'Cân bằng mặc định.' },
+    hard:      { id: 'hard',      name: 'Khó',         aiIncomeMult: 1.15, aiUpkeepMult: 1.0,  aiBattleMorale: 6,  diploPenalty: -5,  playerPoDelta: 0,  autoSaveEachTurn: false, desc: 'AI +15% thu nhập, +6 sĩ khí trận 3D, ngoại giao -5.' },
+    very_hard: { id: 'very_hard', name: 'Cực Khó',     aiIncomeMult: 1.30, aiUpkeepMult: 0.85, aiBattleMorale: 12, diploPenalty: -10, playerPoDelta: 0,  autoSaveEachTurn: false, desc: 'AI +30% thu nhập, -15% duy trì, +12 sĩ khí, ngoại giao -10.' },
+    legendary: { id: 'legendary', name: 'Huyền Thoại', aiIncomeMult: 1.45, aiUpkeepMult: 0.85, aiBattleMorale: 16, diploPenalty: -12, playerPoDelta: -3, autoSaveEachTurn: true,  desc: 'AI +45% thu nhập, +16 sĩ khí, Dân Tâm ta -3/lượt, tự lưu đầu lượt.' }
+  };
+
   let _screen = 'MENU_CHINH';
   let _selectedEraId = 'culocdo';
   let _selectedFactionId = 'BL';
   let _selectedModeId = 'romance';
+  let _selectedDifficulty = 'normal';
   let _booted = false;
 
   function hasDom() {
@@ -360,6 +368,14 @@
             </div>
 
             <div class="v106-info-box">
+              <div class="v106-info-label">Độ Khó Chiến Dịch</div>
+              <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:4px 0">
+                ${Object.values(DIFFICULTY_PROFILES).map((d) => `<button type="button" data-v106-diff="${d.id}" style="padding:4px 2px;border-radius:4px;font-size:10.5px;font-weight:700;cursor:pointer;border:1px solid ${d.id === _selectedDifficulty ? '#d4af37' : '#5e4938'};background:${d.id === _selectedDifficulty ? '#7c1d1d' : 'rgba(20,14,10,0.75)'};color:${d.id === _selectedDifficulty ? '#fef3c7' : '#d6c5a3'}">${d.name}</button>`).join('')}
+              </div>
+              <div class="v106-info-text" style="font-size:10.5px">${(DIFFICULTY_PROFILES[_selectedDifficulty] || DIFFICULTY_PROFILES.normal).desc}</div>
+            </div>
+
+            <div class="v106-info-box">
               <div class="v106-info-label">Đặc Sắc Thế Lực</div>
               <div class="v106-info-text">${activeFaction.perk || 'Tinh binh thiện chiến, mưu lược sâu xa.'}</div>
             </div>
@@ -394,6 +410,17 @@
       btn.addEventListener('click', () => {
         _selectedFactionId = btn.dataset.v106Faction;
         renderFactionSelect();
+      });
+    });
+
+    el.querySelectorAll('[data-v106-diff]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const did = btn.dataset.v106Diff;
+        if (DIFFICULTY_PROFILES[did]) {
+          _selectedDifficulty = did;
+          if (typeof Campaign !== 'undefined') Campaign.difficulty = did;
+          renderFactionSelect();
+        }
       });
     });
 
@@ -449,19 +476,22 @@
     return { ok: true, factionId: fid, factionName: f.name, eraId };
   }
 
-  function launchSelectedCampaign(eraIdOverride, factionIdOverride, modeOverride) {
+  function launchSelectedCampaign(eraIdOverride, factionIdOverride, modeOverride, diffOverride) {
     if (eraIdOverride) _selectedEraId = eraIdOverride;
     if (factionIdOverride) _selectedFactionId = factionIdOverride;
     if (modeOverride) _selectedModeId = modeOverride;
+    if (diffOverride && DIFFICULTY_PROFILES[diffOverride]) _selectedDifficulty = diffOverride;
 
     if (typeof Campaign !== 'undefined') {
       Campaign.battleMode = _selectedModeId;
+      Campaign.difficulty = _selectedDifficulty;
       if (typeof Campaign.startNewCampaign === 'function') {
         Campaign.startNewCampaign(_selectedFactionId, false, _selectedEraId);
       } else {
         Campaign.playerFaction = _selectedFactionId;
         Campaign.eraId = _selectedEraId;
       }
+      Campaign.difficulty = _selectedDifficulty;
     }
     if (typeof SoundFX !== 'undefined' && typeof SoundFX.playDrum === 'function') {
       try { SoundFX.playDrum(); } catch (_) {}
@@ -562,6 +592,14 @@
     VERSION,
     MICRO_ALLOWED,
     VALID_SCREENS,
+    DIFFICULTY_PROFILES,
+    getDifficulty: () => _selectedDifficulty,
+    setDifficulty: (d) => {
+      if (!DIFFICULTY_PROFILES[d]) return false;
+      _selectedDifficulty = d;
+      if (typeof Campaign !== 'undefined') Campaign.difficulty = d;
+      return true;
+    },
     getScreen,
     setScreen,
     openMainMenu: () => setScreen('MENU_CHINH'),

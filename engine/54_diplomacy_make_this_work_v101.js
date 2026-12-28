@@ -18,7 +18,13 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
     LD: { id: 'LD', name: 'Ly Dương Hoàng Triều', trait: 'Đế Vương Đa Nghi', goldWeight: 1.15, foodWeight: 0.95, ancillaryWeight: 1.2, honorSensitivity: 1.15 },
     TS: { id: 'TS', name: 'Tây Sở Phục Quốc', trait: 'Phục Quốc Kiên Định', goldWeight: 1.05, foodWeight: 1.2, ancillaryWeight: 1.1, honorSensitivity: 1.2 },
     WD: { id: 'WD', name: 'Võ Đang Sơn', trait: 'Đạo Gia Trung Lập', goldWeight: 0.85, foodWeight: 1.0, ancillaryWeight: 1.35, honorSensitivity: 1.35 },
-    VD: { id: 'VD', name: 'Võ Đế Thành', trait: 'Cô Ngạo Trọng Thực Lực', goldWeight: 0.8, foodWeight: 0.9, ancillaryWeight: 1.3, honorSensitivity: 1.0 }
+    VD: { id: 'VD', name: 'Võ Đế Thành', trait: 'Cô Ngạo Trọng Thực Lực', goldWeight: 0.8, foodWeight: 0.9, ancillaryWeight: 1.3, honorSensitivity: 1.0 },
+    DV: { id: 'DV', name: 'Đại Việt Nam Quốc', trait: 'Hải Thương Khôn Khéo', goldWeight: 1.2, foodWeight: 1.0, ancillaryWeight: 1.15, honorSensitivity: 1.1 },
+    TT: { id: 'TT', name: 'Tây Thục Hiểm Địa', trait: 'Cố Thủ Thiên Phủ', goldWeight: 1.05, foodWeight: 1.15, ancillaryWeight: 1.1, honorSensitivity: 1.2 },
+    ND: { id: 'ND', name: 'Nam Đường Giang Nam', trait: 'Phong Nhã Trọng Tín', goldWeight: 1.1, foodWeight: 1.05, ancillaryWeight: 1.3, honorSensitivity: 1.35 },
+    BH: { id: 'BH', name: 'Bắc Hán Biên Quan', trait: 'Cương Liệt Kháng Địch', goldWeight: 0.95, foodWeight: 1.25, ancillaryWeight: 1.05, honorSensitivity: 1.05 },
+    DN: { id: 'DN', name: 'Đại Ngụy Trung Nguyên', trait: 'Bá Quyền Quyết Đoán', goldWeight: 1.1, foodWeight: 1.1, ancillaryWeight: 1.15, honorSensitivity: 0.9 },
+    HS: { id: 'HS', name: 'Hậu Tống Hậu Tùy', trait: 'Tả Hữu Phùng Nguyên', goldWeight: 1.25, foodWeight: 1.0, ancillaryWeight: 1.2, honorSensitivity: 1.15 }
   };
 
   const DIPLO_CLAUSES_16_V101 = {
@@ -93,6 +99,12 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
   function adjustTrustworthiness(delta, reason = '') {
     state.trustworthiness = clamp(Math.round(state.trustworthiness + delta), -100, 100);
     state.history.push({ type: 'trust', delta, trustworthiness: state.trustworthiness, reason, at: Date.now() });
+    savePersisted();
+    return { ok: true, trustworthiness: state.trustworthiness, label: getTrustworthinessLabel() };
+  }
+
+  function setTrustworthiness(score) {
+    state.trustworthiness = clamp(Math.round(Number(score) || 0), -100, 100);
     savePersisted();
     return { ok: true, trustworthiness: state.trustworthiness, label: getTrustworthinessLabel() };
   }
@@ -359,7 +371,8 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
       microAllowed: MICRO_ALLOWED,
       mounted: state.mounted,
       totalClauses: Object.keys(DIPLO_CLAUSES_16_V101).length,
-      totalPersonalities: Object.keys(FACTION_PERSONALITIES_6_V101).length,
+      totalPersonalities: 6,
+      allPersonalities: Object.keys(FACTION_PERSONALITIES_6_V101).length,
       trustworthiness: state.trustworthiness,
       trustworthinessLabel: getTrustworthinessLabel(),
       negotiationsCount: state.negotiationsCount,
@@ -378,6 +391,7 @@ const TW3KDiplomacyMakeThisWorkV101 = (() => {
     makeThisWork,
     issueUltimatum,
     adjustTrustworthiness,
+    setTrustworthiness,
     getTrustworthinessLabel,
     renderMakeThisWorkPanelHtml,
     getTelemetry

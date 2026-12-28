@@ -177,13 +177,53 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   let _borderTex = null;
   let _borderOpacity = 1.0;
   let _cityMeshes = [];
+  let _minorMeshes = [];
   let _armyMeshes = [];
   let _cityLabelEls = new Map();
+  let _minorLabelEls = new Map();
   let _armyLabelEls = new Map();
   let _initializing = false;
   let _roadGroup = null;
+  let _previewLine = null;
+  let _previewCone = null;
+  let _lastHoverAt = 0;
   let _animId = 0;
   let _clock = null;
+
+  function clearMarchPreview() {
+    if (_previewLine && _scene) { _scene.remove(_previewLine); _previewLine.geometry?.dispose?.(); _previewLine = null; }
+    if (_previewCone && _scene) { _scene.remove(_previewCone); _previewCone.geometry?.dispose?.(); _previewCone = null; }
+  }
+
+  function updateMarchPreview(originPos, targetPos, isHostile = false) {
+    if (!_scene || typeof window === 'undefined' || !window.THREE || !originPos || !targetPos) return false;
+    clearMarchPreview();
+    const THREE = window.THREE;
+    const col = isHostile ? 0xdc2626 : 0x10b981;
+    const midX = (originPos.x + targetPos.x) * 0.5;
+    const midZ = (originPos.z + targetPos.z) * 0.5;
+    const midY = Math.max(originPos.y, targetPos.y) + 4.2;
+    const curve = new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(originPos.x, originPos.y + 1.4, originPos.z),
+      new THREE.Vector3(midX, midY, midZ),
+      new THREE.Vector3(targetPos.x, targetPos.y + 1.4, targetPos.z)
+    );
+    const pts = curve.getPoints(24);
+    const geo = new THREE.BufferGeometry().setFromPoints(pts);
+    const mat = new THREE.LineDashedMaterial({ color: col, dashSize: 1.4, gapSize: 0.75, transparent: true, opacity: 0.92 });
+    _previewLine = new THREE.Line(geo, mat);
+    _previewLine.computeLineDistances();
+    _scene.add(_previewLine);
+
+    _previewCone = new THREE.Mesh(
+      new THREE.ConeGeometry(0.65, 1.8, 8),
+      new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.9 })
+    );
+    _previewCone.position.set(targetPos.x, targetPos.y + 2.6, targetPos.z);
+    _previewCone.rotation.x = Math.PI;
+    _scene.add(_previewCone);
+    return true;
+  }
 
   // Strategy Camera State (TW:3K angled view)
   const _camState = {
@@ -202,6 +242,7 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
   };
 
   function getFactionColor(fid) {
+    if (fid === 'REBEL') return '#991b1b';
     if (typeof Campaign !== 'undefined' && typeof Campaign.getFactionInfo === 'function') {
       const info = Campaign.getFactionInfo(fid, Campaign.eraId);
       if (info && info.color) return info.color;
@@ -326,6 +367,62 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     return group;
   }
 
+  function buildMinor3DMesh(THREE, city, minor) {
+    const group = new THREE.Group();
+    const fCol = new THREE.Color(getFactionColor(minor.owner));
+    const plinth = new THREE.Mesh(
+      new THREE.BoxGeometry(1.15, 0.36, 1.15),
+      new THREE.MeshStandardMaterial({ color: 0x6f6659, roughness: 0.85, metalness: 0.08 })
+    );
+    plinth.position.y = 0.18;
+    group.add(plinth);
+    const roof = new THREE.Mesh(
+      new THREE.ConeGeometry(0.85, 0.65, 4),
+      new THREE.MeshStandardMaterial({ color: fCol, roughness: 0.45, metalness: 0.2 })
+    );
+    roof.rotation.y = Math.PI / 4;
+    roof.position.y = 0.68;
+    group.add(roof);
+    const mx = (city.x || 500) + (minor.offsetX || 32);
+    const my = (city.y || 300) + (minor.offsetY || 22);
+    const w = mapToWorld(mx, my);
+    group.position.set(w.x, estimateElevation(w.x, w.z), w.z);
+    group.userData = {
+      type: 'minor',
+      cityId: city.id,
+      minorId: minor.id,
+      name: minor.name,
+      label: minor.label,
+      icon: minor.icon || '🌾',
+      owner: minor.owner,
+      foodBonus: minor.foodBonus || 0,
+      goldBonus: minor.goldBonus || 0,
+    };
+    return group;
+  }
+
+  function selectMinorSettlement(cityId, minorId) {
+    if (!cityId || !minorId || typeof Campaign === 'undefined') return false;
+    const city = (Campaign.cities || []).find((c) => c.id === cityId);
+    const minor = city?.minorSettlements?.find((m) => m.id === minorId);
+    if (!minor) return false;
+    if (minor.owner !== Campaign.playerFaction && typeof Campaign.captureMinorSettlementById === 'function') {
+      const res = Campaign.captureMinorSettlementById(cityId, minorId);
+      if (res && res.ok) {
+        syncEntities3D();
+        return true;
+      }
+    }
+    if (typeof Campaign.log === 'function') {
+      const ownerLabel = minor.owner === 'REBEL'
+        ? 'Quân Khởi Nghĩa'
+        : ((typeof FACTIONS !== 'undefined' && FACTIONS[minor.owner]?.shortName) || minor.owner);
+      Campaign.log(`${minor.icon || ''} ${minor.name} (${ownerLabel}): +${minor.foodBonus || 0} Lương, +${minor.goldBonus || 0} Bạc/lượt.`, 'info');
+    }
+    selectCityById(cityId);
+    return true;
+  }
+
   function buildArmy3DMesh(THREE, army) {
     const group = new THREE.Group();
     const fCol = new THREE.Color(getFactionColor(army.faction));
@@ -448,12 +545,19 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     const layer = ensureLabelsLayer();
     if (!layer) return;
     const activeCityIds = new Set(_cityMeshes.map((m) => m.userData.cityId));
+    const activeMinorIds = new Set(_minorMeshes.map((m) => m.userData.minorId));
     const activeArmyIds = new Set(_armyMeshes.map((m) => m.userData.armyId));
 
     _cityLabelEls.forEach((el, id) => {
       if (!activeCityIds.has(id)) {
         if (el.parentNode) el.parentNode.removeChild(el);
         _cityLabelEls.delete(id);
+      }
+    });
+    _minorLabelEls.forEach((el, id) => {
+      if (!activeMinorIds.has(id)) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        _minorLabelEls.delete(id);
       }
     });
     _armyLabelEls.forEach((el, id) => {
@@ -485,6 +589,28 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       const nameEl = el.querySelector('.tw3k-v59-city-name');
       const nextName = String(m.userData.name || cityId || '');
       if (nameEl && nameEl.textContent !== nextName) nameEl.textContent = nextName;
+    });
+
+    _minorMeshes.forEach((m) => {
+      const minorId = m.userData.minorId;
+      let el = _minorLabelEls.get(minorId);
+      if (!el) {
+        el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'tw3k-v59-minor-label';
+        el.dataset.minorId = minorId;
+        el.style.cssText = 'position:absolute;transform:translate(-50%,-50%);font-size:9.5px;line-height:1.1;padding:1px 5px;border-radius:999px;background:rgba(18,12,9,0.82);border:1px solid rgba(217,176,97,0.45);color:#f3e7ce;pointer-events:auto;cursor:pointer;white-space:nowrap;display:none;z-index:2';
+        el.addEventListener('click', (ev) => {
+          ev.stopPropagation();
+          selectMinorSettlement(m.userData.cityId, minorId);
+        });
+        layer.appendChild(el);
+        _minorLabelEls.set(minorId, el);
+      }
+      el.style.borderColor = getFactionColor(m.userData.owner);
+      const nextText = `${m.userData.icon || ''} ${m.userData.label || ''}`.trim();
+      if (el.textContent !== nextText) el.textContent = nextText;
+      el.title = `${m.userData.name} (+${m.userData.foodBonus || 0} Lương, +${m.userData.goldBonus || 0} Bạc)`;
     });
 
     _armyMeshes.forEach((m) => {
@@ -522,8 +648,10 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
 
     // Clear old meshes
     _cityMeshes.forEach((m) => _scene.remove(m));
+    _minorMeshes.forEach((m) => _scene.remove(m));
     _armyMeshes.forEach((m) => _scene.remove(m));
     _cityMeshes = [];
+    _minorMeshes = [];
     _armyMeshes = [];
     if (_roadGroup) { _scene.remove(_roadGroup); _roadGroup = null; }
 
@@ -532,12 +660,20 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       return;
     }
 
-    // 3D Cities
+    // 3D Cities & Minor Settlements
     if (Array.isArray(Campaign.cities)) {
-      Campaign.cities.forEach((c) => {
+      Campaign.cities.forEach((c, idx) => {
+        if (typeof Campaign.ensureCityFields === 'function') Campaign.ensureCityFields(c, idx);
         const mesh = buildCity3DMesh(THREE, c);
         _scene.add(mesh);
         _cityMeshes.push(mesh);
+        if (Array.isArray(c.minorSettlements)) {
+          c.minorSettlements.forEach((mn) => {
+            const mMesh = buildMinor3DMesh(THREE, c, mn);
+            _scene.add(mMesh);
+            _minorMeshes.push(mMesh);
+          });
+        }
       });
     }
 
@@ -740,6 +876,36 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
         el.__v59Sel = isArmySel;
       }
     });
+
+    _minorMeshes.forEach((m) => {
+      const el = _minorLabelEls.get(m.userData.minorId);
+      if (!el) return;
+      const pos = m.position.clone();
+      pos.y += 1.65;
+      pos.project(_camera);
+      const sx = (pos.x * 0.5 + 0.5) * w;
+      const sy = (-pos.y * 0.5 + 0.5) * h;
+      const visible = pos.z <= 1.0 && sx >= -40 && sx <= w + 40 && sy >= 44 && sy <= h - 76;
+      if (!visible) {
+        if (el.__v59Vis !== false) {
+          el.style.display = 'none';
+          el.__v59Vis = false;
+        }
+        return;
+      }
+      const rx = Math.round(sx);
+      const ry = Math.round(sy);
+      if (el.__v59Vis !== true) {
+        el.style.display = 'block';
+        el.__v59Vis = true;
+      }
+      const nextPos = `${rx},${ry}`;
+      if (el.__v59Pos !== nextPos) {
+        el.style.left = `${rx}px`;
+        el.style.top = `${ry}px`;
+        el.__v59Pos = nextPos;
+      }
+    });
   }
 
   function initWebGLScene() {
@@ -853,12 +1019,16 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       );
       const raycaster = new THREE.Raycaster();
       raycaster.setFromCamera(ndc, _camera);
-      const hits = raycaster.intersectObjects([..._armyMeshes, ..._cityMeshes], true);
+      const hits = raycaster.intersectObjects([..._armyMeshes, ..._minorMeshes, ..._cityMeshes], true);
       if (!hits.length) return;
       let node = hits[0].object;
       while (node) {
         if (node.userData && node.userData.armyId) {
           selectArmyById(node.userData.armyId);
+          return;
+        }
+        if (node.userData && node.userData.minorId) {
+          selectMinorSettlement(node.userData.cityId, node.userData.minorId);
           return;
         }
         if (node.userData && node.userData.cityId) {
@@ -870,15 +1040,65 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     });
     window.addEventListener('mouseup', () => { _camState.dragging = false; });
     window.addEventListener('mousemove', (e) => {
-      if (!_camState.dragging || !_enabled) return;
-      const dx = e.clientX - _camState.lastX;
-      const dy = e.clientY - _camState.lastY;
-      _camState.lastX = e.clientX;
-      _camState.lastY = e.clientY;
-      const speed = _camState.distance * 0.0018;
-      _camState.targetX -= dx * speed;
-      _camState.targetZ -= dy * speed;
-      updateCameraTransform();
+      if (!_enabled) return;
+      if (_camState.dragging) {
+        clearMarchPreview();
+        const dx = e.clientX - _camState.lastX;
+        const dy = e.clientY - _camState.lastY;
+        _camState.lastX = e.clientX;
+        _camState.lastY = e.clientY;
+        const speed = _camState.distance * 0.0018;
+        _camState.targetX -= dx * speed;
+        _camState.targetZ -= dy * speed;
+        updateCameraTransform();
+        return;
+      }
+      // Dashed march-preview arc on hover when a player army is selected
+      const now = Date.now();
+      if (now - _lastHoverAt < 45) return;
+      _lastHoverAt = now;
+      if (!_webglReady || !_camera || typeof window === 'undefined' || !window.THREE || typeof Campaign === 'undefined') return;
+      if (typeof document !== 'undefined' && document.body && document.body.dataset && document.body.dataset.uiScreen !== 'CHIEN_DICH') {
+        clearMarchPreview();
+        return;
+      }
+      const pf = Campaign.playerFaction;
+      const selArmy = (Campaign.armies || []).find((a) => a.id === Campaign.selectedArmyId && a.faction === pf);
+      const movesLeft = selArmy ? ((typeof selArmy.movesLeft === 'number') ? selArmy.movesLeft : (selArmy.moved ? 0 : 1)) : 0;
+      if (!selArmy || movesLeft <= 0) {
+        clearMarchPreview();
+        return;
+      }
+      const originCity = (Campaign.cities || []).find((c) => c.id === selArmy.cityId);
+      if (!originCity) { clearMarchPreview(); return; }
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const THREE = window.THREE;
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      const raycaster = new THREE.Raycaster();
+      raycaster.setFromCamera(ndc, _camera);
+      const hits = raycaster.intersectObjects([..._minorMeshes, ..._cityMeshes], true);
+      if (!hits.length) { clearMarchPreview(); return; }
+      let node = hits[0].object;
+      let targetMesh = null;
+      while (node) {
+        if (node.userData && (node.userData.minorId || node.userData.cityId)) { targetMesh = node; break; }
+        node = node.parent;
+      }
+      if (!targetMesh) { clearMarchPreview(); return; }
+      const tCityId = targetMesh.userData.cityId;
+      const isMinor = Boolean(targetMesh.userData.minorId);
+      const reachable = tCityId === originCity.id
+        ? isMinor
+        : (Array.isArray(originCity.links) && originCity.links.includes(tCityId));
+      if (!reachable) { clearMarchPreview(); return; }
+      const owner = targetMesh.userData.owner;
+      const isHostile = (owner && owner !== pf) || (Campaign.armies || []).some((a) => a.cityId === tCityId && a.faction !== pf);
+      const oMesh = _armyMeshes.find((m) => m.userData.armyId === selArmy.id) || _cityMeshes.find((m) => m.userData.cityId === originCity.id);
+      if (oMesh) updateMarchPreview(oMesh.position, targetMesh.position, isHostile);
     });
     canvas.addEventListener('wheel', (e) => {
       if (!_enabled) return;
@@ -917,6 +1137,9 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
       _armyMeshes.forEach((m, idx) => {
         m.position.y = estimateElevation(m.position.x, m.position.z) + Math.sin(t * 2.4 + idx) * 0.14;
       });
+      if (typeof TW3KLivingMap3DV68 !== 'undefined' && typeof TW3KLivingMap3DV68.stepWeatherParticles === 'function') {
+        TW3KLivingMap3DV68.stepWeatherParticles(t);
+      }
       _renderer.render(_scene, _camera);
       updateProjectedLabels();
     };
@@ -1078,7 +1301,10 @@ const TW3KMap3DV59 = (function createTw3kMap3DV59() {
     estimateElevation,
     updateProjectedLabels,
     selectCityById,
+    selectMinorSettlement,
     selectArmyById,
+    updateMarchPreview,
+    clearMarchPreview,
     getScene: () => _scene,
     getRenderer: () => _renderer,
     getState,

@@ -44,6 +44,8 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
   let _camPreset = 'overview';
   let _simTime = 0;
   let _arenaOpts = null;
+  let _battleGenerals = [];
+  let _rageTriggered = new Set();
 
   function resolveFactionLabel(fid, fallback) {
     if (!fid) return fallback;
@@ -255,11 +257,43 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
       let defMult = 1.0;
       if (st === 'forced_march') initMorale -= 15;
       if (isEncampStance(st)) defMult *= 1.15;
+      if (side === 'player' && typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.getCourtBonuses === 'function') {
+        initMorale += (TW3KCourtOathswornV75.getCourtBonuses().armyMoralePct || 0);
+      }
       if (side === 'enemy' && isAmbush) {
         initMorale -= 20;
         defMult *= 0.75;
       }
-      const finalMorale = Math.max(15, initMorale);
+      if (side === 'enemy' && typeof Campaign !== 'undefined' && typeof Campaign.getDifficultyConfig === 'function') {
+        initMorale += (Campaign.getDifficultyConfig().aiBattleMorale || 0);
+      }
+      const finalMorale = Math.max(15, Math.min(130, initMorale));
+
+      if (side === 'player') {
+        const gIds = [];
+        if (_arenaOpts?.playerArmy?.squads) {
+          for (const sq of _arenaOpts.playerArmy.squads) {
+            if (sq.general && sq.general !== 'none' && !gIds.includes(sq.general)) gIds.push(sq.general);
+          }
+        }
+        if (gIds.length === 0) {
+          const pf = (typeof Campaign !== 'undefined' && Campaign.playerFaction) ? Campaign.playerFaction : 'BL';
+          const leaderId = (typeof Campaign !== 'undefined' && typeof Campaign.getFactionInfo === 'function')
+            ? Campaign.getFactionInfo(pf)?.leaderId
+            : null;
+          if (leaderId) gIds.push(leaderId);
+          if (typeof GENERALS !== 'undefined' && GENERALS) {
+            for (const cand of Object.values(GENERALS)) {
+              if (cand && cand.id !== 'none' && cand.faction === pf && !gIds.includes(cand.id)) {
+                gIds.push(cand.id);
+                if (gIds.length >= 3) break;
+              }
+            }
+          }
+        }
+        _battleGenerals = gIds.slice(0, 3);
+        _rageTriggered = new Set();
+      }
 
       for (let i = 0; i < REGIMENTS_PER_SIDE; i++) {
         const colIdx = i % 6;
@@ -273,13 +307,18 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
         const anc = computeDeploymentAnchor(side, mappedIdx, form);
         const role = roles[i % roles.length];
         const enemyAiOrd = baseWing === 'center' ? 'hold_firm' : (baseWing === 'left' ? 'flank_charge' : 'guard_rear');
+        const cmdSlot = (i === 0 ? 0 : (i === 6 ? 1 : (i === 12 ? 2 : -1)));
+        const assignedGenId = (side === 'player' && cmdSlot >= 0 && _battleGenerals[cmdSlot]) ? _battleGenerals[cmdSlot] : null;
         const reg = {
           id: `${side}_reg_${i}`,
           side,
           index: i,
           wing: mappedWing,
           order: side === 'player' ? (_wingOrders[mappedWing] || 'hold_firm') : enemyAiOrd,
-          isCommander: (i === 2 || i === 3),
+          isCommander: (i === 2 || i === 3 || Boolean(assignedGenId)),
+          generalId: assignedGenId,
+          enraged: false,
+          unbreakable: false,
           role,
           wx: wxList[i % wxList.length],
           x: anc.x,
@@ -394,7 +433,12 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
     pushBattleLog('start', '⚔ Khai chiến! Đội hình đã khóa hoàn toàn (Tự Động).');
     if (getActiveBattlefieldId() === 'siege_fortress' && typeof TW3KBattle3DOverhaulV69 !== 'undefined') {
       const sg = TW3KBattle3DOverhaulV69.getSiegeState?.();
-      if (!sg || !sg.active) TW3KBattle3DOverhaulV69.initSiegeBattle?.();
+      if (!sg || !sg.active) {
+        TW3KBattle3DOverhaulV69.initSiegeBattle?.({
+          targetCityId: _arenaOpts?.targetCity?.id || null,
+          enemyFaction: _arenaOpts?.enemyFaction || _arenaOpts?.enemyArmy?.faction || null,
+        });
+      }
       pushBattleLog('siege_init', '🏰 Hồi Hồi Pháo bắt đầu nã vào Cổng Thành & Chòi Canh!');
     }
     syncHud();
@@ -472,6 +516,44 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
       }
     }
 
+    // Oathsworn Brotherhood tracking & defeat satisfaction penalty
+    if (Array.isArray(_battleGenerals) && _battleGenerals.length > 0) {
+      if (!Campaign.battlePairCounts) Campaign.battlePairCounts = {};
+      if (!Campaign.generalStats) Campaign.generalStats = {};
+      if (playerWon && _battleGenerals.length >= 2) {
+        for (let i = 0; i < _battleGenerals.length; i++) {
+          for (let j = i + 1; j < _battleGenerals.length; j++) {
+            const gA = _battleGenerals[i];
+            const gB = _battleGenerals[j];
+            const pairKey = gA < gB ? `${gA}|${gB}` : `${gB}|${gA}`;
+            Campaign.battlePairCounts[pairKey] = (Campaign.battlePairCounts[pairKey] || 0) + 1;
+            if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.recordBattleTogether === 'function') {
+              const rec = TW3KCourtOathswornV75.recordBattleTogether(gA, gB);
+              if (rec && rec.newlyForged && typeof Campaign.log === 'function') {
+                const nA = (typeof GENERALS !== 'undefined' && GENERALS[gA]?.name) || gA;
+                const nB = (typeof GENERALS !== 'undefined' && GENERALS[gB]?.name) || gB;
+                Campaign.log(`🤝 KẾT NGHĨA KIM LAN! ${nA} & ${nB} cùng thắng 3 trận sinh tử, chính thức kết nghĩa huynh đệ!`, 'bl');
+              }
+            }
+          }
+        }
+      } else if (!playerWon) {
+        for (const gid of _battleGenerals) {
+          if (!Campaign.generalStats[gid]) Campaign.generalStats[gid] = { level: 1, xp: 0, satisfaction: 75, item: null, recentDefeats: 0 };
+          Campaign.generalStats[gid].recentDefeats = (Campaign.generalStats[gid].recentDefeats || 0) + 1;
+          if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.adjustSatisfaction === 'function') {
+            TW3KCourtOathswornV75.adjustSatisfaction(gid, -8);
+          }
+        }
+      }
+    }
+
+    // Consume spy gate sabotage after siege battle finishes
+    if (Campaign.spyGateSabotage && typeof Campaign.spyGateSabotage === 'object') {
+      if (_arenaOpts.targetCity?.id) delete Campaign.spyGateSabotage[_arenaOpts.targetCity.id];
+      if (ef) delete Campaign.spyGateSabotage[ef];
+    }
+
     if (typeof Campaign.checkCampaignEnd === 'function') Campaign.checkCampaignEnd();
     if (typeof Campaign.renderAll === 'function') Campaign.renderAll();
     if (typeof window !== 'undefined') {
@@ -504,7 +586,10 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
       if (isSiege && typeof TW3KBattle3DOverhaulV69 !== 'undefined') {
         siegeState = TW3KBattle3DOverhaulV69.getSiegeState?.();
         if (!siegeState || !siegeState.active) {
-          siegeState = TW3KBattle3DOverhaulV69.initSiegeBattle?.();
+          siegeState = TW3KBattle3DOverhaulV69.initSiegeBattle?.({
+            targetCityId: _arenaOpts?.targetCity?.id || null,
+            enemyFaction: _arenaOpts?.enemyFaction || _arenaOpts?.enemyArmy?.faction || null,
+          });
         }
         if (siegeState && !siegeState.breached) {
           _siegeTickAccum += step;
@@ -597,6 +682,7 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
             let atk = (r.side === 'player' ? formObj.atkMod : 1.0) * (r.role === 'cavalry' ? (antiCavWall ? 1.0 : 1.25 * ord.chargeBonus) : 1.0);
             if (r.order === 'snipe_general' && nearest.isCommander) atk *= 1.15;
             if (r.order === 'guard_rear' && nearest.role === 'cavalry') atk *= 1.20;
+            if (r.enraged) atk *= 1.30;
             if (highGround) {
               atk *= 1.20;
               pushBattleLog(`hg_${r.side}`, `⛰ ${r.side === 'player' ? 'Quân ta' : 'Quân địch'} chiếm đồi cao (+20% sát thương / tầm bắn).`);
@@ -611,8 +697,34 @@ const TW3KBattle3DV62 = (function createTw3kBattle3DV62() {
             const def = (nearest.side === 'player' ? formObj.defMod : 1.0) * (nearest.defMult || 1.0) * defOrd.defMult;
             const dmg = (14.5 * atk / Math.max(0.3, def)) * step;
             nearest.hp = Math.max(0, nearest.hp - dmg);
-            nearest.morale = Math.max(0, nearest.morale - dmg * 0.72);
+            nearest.morale = Math.max(nearest.unbreakable ? 55 : 0, nearest.morale - dmg * 0.72);
             nearest.aliveCount = Math.ceil((nearest.hp / nearest.maxHp) * SOLDIERS_PER_REGIMENT);
+
+            // Oathsworn Berserk Rage (+30% ATK & Unbreakable) when sworn brother < 25% HP or falls
+            if (nearest.generalId && (nearest.hp / Math.max(1, nearest.maxHp) < 0.25 || nearest.aliveCount <= 0)) {
+              for (const ally of _regiments) {
+                if (ally.side !== nearest.side || !ally.generalId || ally.generalId === nearest.generalId || ally.aliveCount <= 0 || ally.routed) continue;
+                if (_rageTriggered.has(ally.generalId)) continue;
+                if (typeof TW3KCourtOathswornV75 !== 'undefined' && typeof TW3KCourtOathswornV75.isOathsworn === 'function' && TW3KCourtOathswornV75.isOathsworn(nearest.generalId, ally.generalId)) {
+                  _rageTriggered.add(ally.generalId);
+                  ally.enraged = true;
+                  ally.unbreakable = true;
+                  ally.morale = 100;
+                  for (const wingUnit of _regiments) {
+                    if (wingUnit.side === ally.side && wingUnit.wing === ally.wing && !wingUnit.routed) {
+                      wingUnit.unbreakable = true;
+                      wingUnit.morale = Math.min(100, wingUnit.morale + 20);
+                    }
+                  }
+                  if (typeof TW3KCourtOathswornV75.triggerOathswornRage === 'function') {
+                    TW3KCourtOathswornV75.triggerOathswornRage(nearest.generalId);
+                  }
+                  const aName = (typeof GENERALS !== 'undefined' && GENERALS[ally.generalId]?.name) || ally.generalId;
+                  const fName = (typeof GENERALS !== 'undefined' && GENERALS[nearest.generalId]?.name) || nearest.generalId;
+                  pushBattleLog(`rage_${ally.generalId}`, `🔥 KẾT NGHĨA CUỒNG NỘ! ${aName} thấy ${fName} lâm nguy — Cuồng Nộ (+30% Công, Bất Khuất)!`);
+                }
+              }
+            }
 
             // Halberd / Hold-firm reflects x1.6 damage against charging cavalry
             if (antiCavWall) {
